@@ -1,0 +1,4 @@
+Memory writeback output (hexadecimal : decimal : ascii)
+*0x00021 = 0x19ee4d50 :   435047760
+Exit status:
+@@@ System halted after 2140 instructions

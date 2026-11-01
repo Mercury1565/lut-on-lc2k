@@ -66,6 +66,8 @@ try {
 
 set netlist_file ${design_name}.vg       ;# our SystemVerilog file! it's generated here!
 set rep_file     ${design_name}.rep      ;# check, area, timing, constraint, resource, and netlist reports
+set ddc_file     ${design_name}.ddc      ;# compiled design database
+set svsim_file   ${design_name}_svsim.sv ;# svsim wrapper
 
 # how many CPU cores to use when compiling
 # (this try block fails silently if the variable is missing)
@@ -97,7 +99,7 @@ set link_library "* $target_library"
 set search_path [ list "./" "../" "/usr/caen/misc/class/eecs470/lib/synopsys/" \
   "/afs/umich.edu/class/eecs598-002/SAED32/SAED32_EDK/lib/stdcell_rvt/db_ccs/" \
   "/afs/umich.edu/class/eecs598-002/SAED32/SAED32_EDK/lib/stdcell_hvt/db_ccs/" \
-  "/afs/umich.edu/class/eecs598-002/SAED32/SAED32_EDK/lib/stdcell_lvt/db_ccs/" \ 
+  "/afs/umich.edu/class/eecs598-002/SAED32/SAED32_EDK/lib/stdcell_lvt/db_ccs/" \
 ]
 
 ###########################################
@@ -107,6 +109,7 @@ set search_path [ list "./" "../" "/usr/caen/misc/class/eecs470/lib/synopsys/" \
 # this script assumes your clock and reset variables will be named "clock" and "reset" everywhere
 # note: these are just local variables
 set clock_name clock
+set reset_name reset
 
 # this makes it so you don't need to add
 # // synopsys sync_set_reset "reset"
@@ -209,9 +212,6 @@ compile -map_effort high -area_effort none
 ################################
 # ---- write output files ---- #
 ################################
-
-# write the design back into SystemVerilog
-write_file -hierarchy -format verilog -output $netlist_file $design_name
 
 # write the design into both sv and ddc formats, also the svsim wrapper
 write_file -hierarchy -format verilog -output $netlist_file $design_name

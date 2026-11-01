@@ -1,0 +1,4 @@
+Memory writeback output (hexadecimal : decimal : ascii)
+*0x0000b = 0x00004444 :       17476
+Exit status:
+@@@ System halted after 8 instructions

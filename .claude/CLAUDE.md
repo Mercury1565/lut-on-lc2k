@@ -21,13 +21,14 @@ For a processor, the targets are the **instruction decoder, ALU control, and bra
 5. Trojan study: Trojans on the unlocked CPU, and what an attacker holding only the locked netlist can and cannot do.
 
 ## Current status (as of 2026-11-01)
-- **Analysis done, implementation NOT started.** The full audit, design decisions, exact change list, phased plan with exit gates, and demo plan are in **`docs/LUT_LOCK_WALKTHROUGH.md`**. Read it before making changes and follow its phases in order.
-- Source tree is still the **unmodified** EECS 470 VeriSimple2K starter: 2-wide, 3-stage IF→ID→COM. Files: `verilog/stage_{if,id,com}.sv`, `regfile.sv`, `cpu.sv`, `sys_defs.svh`. Testbench and headers are in `test/`. 33 programs are in `programs/*.lc2k`.
-- Not a git repo yet. There are no golden outputs yet.
+- **Phase 0 (environment + baseline) DONE.** Phases 1+ (control refactor, locking) NOT started. Follow **`docs/LUT_LOCK_WALKTHROUGH.md`** phase by phase.
+- Git repo on `main`. Tag `baseline` = the pristine course starter. Course-only files (`submit`, `tcl_reference.tcl`) were removed after that tag.
+- `golden/` holds the reference outputs of the baseline RTL (33 programs, all halt normally). RTL, hsyn and syn (Yosys) builds all pass `make regress*` 33/33, cycle-exact.
+- Source RTL in `verilog/` is still the **unmodified** VeriSimple2K starter: 2-wide, 3-stage IF→ID→COM.
 
 ## Key facts to keep in mind
 - **Opcode decoding is scattered** across `stage_id.sv` and `stage_com.sv`. Before locking, refactor so that all opcode interpretation lives in `decoder`/`ctrl_id`/`ctrl_com` and a `CTRL` bundle is carried in `ID_PACKET`. The refactor must be **cycle-exact**: `.wb`, `.fmem`, `.cpi` and `.ppln` must all be identical to golden.
-- Generate **golden outputs from the unmodified RTL first** (Phase 0), and commit a `baseline` tag.
+- Every design change must keep `make regress` (and later `regress.syn`) at 33/33 against `golden/`.
 - Security caveats to report honestly, not hide:
   - A 4-input decoder is brute-forceable whatever the placement.
   - The LC2K ISA is public.
@@ -35,12 +36,15 @@ For a processor, the targets are the **instruction decoder, ALU control, and bra
 - The locked netlist must never be synthesized with the key as a constant. `key_reg` resets to 0.
 - LUT config bit order `cfg[{c,b,a}]` must match across the Verilog, Python simulator, `.bench` file and key file.
 
-## Environment (this machine)
-- VCS, Verdi and `dc_shell` are CAEN-only, so the existing VCS `make` targets don't work here. Leave them intact.
-- Planned local flow: **OSS CAD Suite** (Yosys, ABC, Verilator ≥5 with `--timing`), plus a Python venv with `python-sat` and `numpy`. Not installed yet.
-- The installed `verilator` 4.038 is broken by a stale `VERILATOR_ROOT` (use `env -u VERILATOR_ROOT`). It is also too old to run `cpu_test.sv`. Icarus 11 can't parse the code.
-- `programs/assembler-lc2k.exe` needs `chmod +x`.
-- `470synth.tcl` has known bugs (line 100 continuation; undefined `$reset_name`, `$ddc_file`, `$svsim_file`).
+## Environment / how to run
+- One Makefile, two toolchains, auto-detected: `SIM=vcs|verilator`, `SYNTH=dc|yosys`, `WAVE=verdi|gtkwave`. Proprietary tools win if they are on PATH (CAEN). `make tools` shows the choice. Run `make burn` after switching SIM.
+- Open-source tools: OSS CAD Suite (pinned 2026-10-14) at `~/tools/oss-cad-suite` (Verilator 5.053, Yosys 0.70 + yosys-slang plugin, GTKWave). Python venv at `.venv/` (python-sat, numpy, pytest). Reinstall with `scripts/install_oss_tools.sh`.
+- The Makefile puts OSS on PATH and unexports the stale `VERILATOR_ROOT` itself. `source env.sh` is only needed for interactive shell use (it also activates the venv).
+- Key commands: `make <prog>.out|.syn|.hsyn`, `make -j12 regress|regress.syn|regress.hsyn`, `make <prog>.verdi` (GTKWave fallback), `make lint`, `make synth/<module>.vg`.
+- Yosys flow: `yosys/synth.tcl` (same env interface as `470synth.tcl`). Gate set AND/NAND/OR/NOR/XOR/XNOR/ANDNOT/ORNOT/MUX. Writes `synth/<m>.vg` (plain Verilog, no cell lib needed), `synth/<m>.json` (input for the lutlock tool), and `synth/<m>.rep` (stat + unit-delay depth). Baseline cpu: 7546 cells, depth 85.
+- Verilator builds use `test/pipeline_print_dpi.cpp`, which wraps `pipeline_print.c` in extern "C". VCS still uses the `.c` file directly.
+- `470synth.tcl` bugs are fixed (continuation; `reset_name`/`ddc_file`/`svsim_file` defined). It is untested since there is no DC here.
+- `make golden` refuses to overwrite `golden/` without `FORCE=1`. Only regenerate it from the `baseline` tag.
 
 ## Conventions
 - `test/ISA.svh` and `test/mem.svh` are course headers. Avoid modifying them.

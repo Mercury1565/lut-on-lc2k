@@ -1,52 +1,73 @@
-# NEW EECS 470
+# LUT-Lock on VeriSimple2K (LC2K)
 
-Welcome to the NEW EECS 470 VeriSimple2K Processor!
+This repo applies **LUT-Lock** (see `lut-lock.pdf`) to the EECS 470 VeriSimple2K processor.
+LUT-Lock hides chosen logic gates inside blank, key-programmed look-up tables.
+- **Plan and analysis:** `docs/LUT_LOCK_WALKTHROUGH.md`
+- **Project status for Claude:** `.claude/CLAUDE.md`
 
-This is the repository for a 2-way, pipelined, synthesizable, LC2K processor.
+The processor is a 2-way, 3-stage (IF → ID → COM), synthesizable LC2K pipeline. Source is in `verilog/`.
+The testbench, memory model and ISA headers are in `test/`. LC2K test programs are in `programs/`.
 
-The provided implementation has only 3 stages and thus avoids data forwarding.
-Data hazards are instead handled by the issue logic in the decode stage.
-The provided processor is correct, and it will produce the correct output 
-for all programs, but it has a miserable CPI and clock period.
+## Toolchains
 
-Some sample assembly programs are provided in `programs/` to
-expose a buggy processor via memory correctness.
-An assembler for LC2K is also provided, and works on CAEN systems.
-Other test assembly programs should be placed here.
+The Makefile works with either toolchain and picks one automatically:
 
-### Files
+| Role | CAEN / proprietary | Open source (anywhere else) |
+|---|---|---|
+| Simulation (`SIM`) | VCS | Verilator 5 (`--timing`) |
+| Synthesis (`SYNTH`) | Design Compiler (`470synth.tcl`) | Yosys + yosys-slang (`yosys/synth.tcl`) |
+| Waveforms (`WAVE`) | Verdi | GTKWave |
 
-In this folder, you are provided with most of the code and the entire
-build and test system. This is a quick overview of the Makefile and the
-verilog files you will be editing.
+The proprietary tool is used if it's on `PATH`. Otherwise the open-source one is used.
+- Force a choice with e.g. `make SIM=verilator ...` or `make SYNTH=yosys ...`.
+- `make tools` prints what was detected.
+- After switching simulators, run `make burn`, because `build/simv` is simulator-specific.
 
-The VeriSimple2K pipeline is broken up into files in the `verilog/` folder.
-There are 2 headers used by the `verilog/` folder and the testbench:
-`mem.svh` and `ISA.svh` found in the `test/` folder, which you may not modify.
-`mem.svh` defines memory-specific types, and `ISA.svh` defines 
-decoding information used by the ID stage and bitwidths everywhere.
-`verilog/sys_defs.svh` defines the shapes for the pipeline registers
-between stages. The stages are present in `stage_{if,id,com}.sv`.
-The register file is in `regfile.sv` and is instantiated inside the ID stage.
-Finally, the stages are tied together by the cpu module in `cpu.sv`.
+### One-time setup (open source)
+```bash
+scripts/install_oss_tools.sh     # pinned OSS CAD Suite into ~/tools + Python venv (.venv/)
+source env.sh                    # optional: puts the tools + venv on PATH in your shell
+make tools
+```
+The Makefile finds `~/tools/oss-cad-suite` by itself (override with `OSS_CAD_SUITE=`), so sourcing `env.sh` is optional for `make`.
+It also ignores a stale `VERILATOR_ROOT` in your environment.
 
-The testbench and associated non-synthesizable verilog can be found in the `test/` folder.
-Note that the memory module defined in `test/mem.sv` is **not synthesizable**.
+### On CAEN
+`source env.sh` (it tries `module load vcs verdi synopsys-synth`), then use the same `make` targets.
 
-### Getting Started
+## Common commands
+```bash
+make walkthrough.out        # run one program: output/walkthrough.{out,fmem,wb,cpi,ppln,vcd}
+make simulate_all           # all programs (add -j12)
+make walkthrough.syn        # same, on the fully synthesized netlist (output_syn/)
+make walkthrough.hsyn       # RTL cpu.sv + synthesized stages (output_hsyn/)
+make walkthrough.verdi      # waveform (Verdi, or GTKWave on the VCD)
+make regress                # cycle-exact compare of all programs vs golden/
+make regress.syn regress.hsyn
+make lint                   # verilator -Wall
+make clean | burn | nuke
+```
 
-See the milestones described in the spec to determine the best starting point.
+## Golden reference
+`golden/` holds the outputs (`.wb .fmem .cpi .ppln .out`) of the **unmodified baseline** design
+for every program, produced with Verilator. It is committed. `make regress*` compares against it
+byte-for-byte, so any change in architectural state *or* cycle timing is reported.
+`make golden` refuses to overwrite it unless `FORCE=1`. Only regenerate it from the `baseline` git tag.
 
-## Makefile Target Reference
+Current status: RTL, half-synthesized (hsyn) and fully synthesized (syn, Yosys) builds all pass 33/33.
 
-Look at the top of `Makefile` to see the table of contents and many
-of the commands available with `make`.
+## Files
+| Path | Purpose |
+|---|---|
+| `verilog/` | Processor RTL (`cpu.sv`, `stage_{if,id,com}.sv`, `regfile.sv`, `sys_defs.svh`) |
+| `test/` | Testbench, memory model, `ISA.svh`/`mem.svh`, pipeline printer (`pipeline_print_dpi.cpp` wraps it for Verilator) |
+| `programs/` | LC2K programs + assembler (`assembler-lc2k.exe`); style guide in `Mason_LC2K_Format.txt` |
+| `golden/` | Baseline reference outputs |
+| `470synth.tcl` / `yosys/synth.tcl` | DC / Yosys synthesis scripts (same `MODULE`/`SOURCES`/`CLOCK_PERIOD` env interface) |
+| `scripts/` | Toolchain installer, regression comparer, Python requirements |
+| `env.sh` | Shell environment setup for either toolchain |
 
-`make <my_program>.out` should be your main command for running
-programs: it creates the `<my_program>.fmem`, `<my_program>.cpi`,
-`<my_program>.wb`, and `<my_program>.ppln` final memory, CPI, writeback,
-and pipeline output files in the `output/` directory. The output file
-includes the processor status and the final state of memory, the CPI
-file contains the total runtime and CPI calculation, the writeback file
-is the list of writes to registers done by the program, and the pipeline
-file is the state of each of the pipeline stages as the program is run.
+## Notes
+- Yosys netlists are written as plain Verilog gates and flops, so they simulate without a cell library. DC netlists need the CAEN `lec25dscc25` library, so `SYNTH=dc` requires `SIM=vcs`.
+- Yosys timing is reported only as unit-delay logic depth (`ltp`) in `synth/*.rep`. It isn't in ns, because there is no liberty file in this flow yet.
+- The golden outputs were produced with Verilator. On CAEN, `make regress` with VCS doubles as a VCS-vs-Verilator cross-check.

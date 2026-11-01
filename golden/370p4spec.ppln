@@ -1,0 +1,6 @@
+Cycle  |PC/IF|   IF/ID                                                         |        ID/EX        |        Reg WB         | MEM Bus
+     0 |    0|    -:-                                                          |          ,          |           ,           |
+     1 |    4|    0:  sw 0 1 00006,  lw 0 1 00017,  lw 0 1 0001E,halt 0 0 00000|          ,          |           ,           |
+     2 |    4|    1:  sw 0 1 00006,  lw 0 1 00017,  lw 0 1 0001E,halt 0 0 00000|          ,    0:  sw|           ,           | STORE [    6] = 0
+     3 |    4|    2:  sw 0 1 00006,  lw 0 1 00017,  lw 0 1 0001E,halt 0 0 00000|          ,    1:  lw|           ,r1=0       | LOAD  [   14]
+     4 |    8|    4: add 0 0 00000, add 0 0 00000, add 0 0 00000, add 0 0 00000|    3:halt,    2:  lw|           ,r1=0       | LOAD  [   1C]

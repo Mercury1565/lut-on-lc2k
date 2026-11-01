@@ -1,0 +1,4 @@
+Memory writeback output (hexadecimal : decimal : ascii)
+*0x00016 = 0x6d73e55f :  1836311903
+Exit status:
+@@@ System halted after 284 instructions
