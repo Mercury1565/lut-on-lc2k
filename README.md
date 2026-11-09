@@ -49,6 +49,10 @@ make lint                   # verilator -Wall
 make regress.gate           # RTL cpu with gate-level ctrl_id/ctrl_com netlists (output_gate/)
 make equiv-gate             # formal proof: each control-block netlist == its RTL
 make pytest                 # tools/lutlock tests (netlist model vs Yosys and Verilator)
+make traces                 # per-cycle ctrl_id/ctrl_com traces (workload signal probability)
+make lock                    # LUT-Lock the control blocks -> build/lock/, results/lock_report.md
+make regress.locked          # locked CPU with the correct key (KEY=none or KEY=<file> to try others)
+make equiv-locked            # formal proof: locked netlist with the correct key == RTL
 make block-metrics          # results/block_metrics.{md,csv}
 make check-ctrl             # opcodes may only be interpreted in verilog/decoder.sv
 make test-decoder           # exhaustive decoder truth-table check
@@ -61,7 +65,7 @@ for every program, produced with Verilator. It is committed. `make regress*` com
 byte-for-byte, so any change in architectural state *or* cycle timing is reported.
 `make golden` refuses to overwrite it unless `FORCE=1`. Only regenerate it from the `baseline` git tag.
 
-Current status: Phases 1–2 done (control refactor; gate-level control blocks). RTL, half-synthesized (hsyn), fully synthesized (syn) and gate-level-control (gate) builds all pass 36/36 (33 course programs + 3 directed tests). Each control-block netlist is formally proven equal to its RTL.
+Current status: Phases 1–3 done (control refactor; gate-level control blocks; LUT-Lock of `ctrl_id`/`ctrl_com` with a 48-bit key). RTL, hsyn, syn, gate and locked-with-correct-key builds all pass 36/36 (33 course programs + 3 directed tests). With no key or a wrong key the locked CPU fails all 36. Control-block netlists and locked netlists (with the correct key) are formally proven equal to their RTL. Lock: `make traces lock regress.locked equiv-locked`; see `results/lock_report.md` and `docs/PROGRESS.md`.
 Golden files for new programs come only from the baseline RTL: `scripts/golden_from_ref.sh phase0 <prog...>`.
 
 ## Files
@@ -75,7 +79,8 @@ Golden files for new programs come only from the baseline RTL: `scripts/golden_f
 | `470synth.tcl` / `yosys/synth.sh` | DC / Yosys synthesis scripts (same `MODULE`/`SOURCES`/`CLOCK_PERIOD` env interface) |
 | `scripts/` | Toolchain installer, regression comparer, `golden_from_ref.sh`, Python requirements |
 | `tools/lc2k_asm.py` | Portable LC2K assembler (the course `.exe` is Linux-only) |
-| `tools/lutlock/` | LUT-Lock Python tooling: netlist model, metrics, Verilator cross-check (+ tests) |
+| `verilog/lut.sv`, `key_reg.sv` | Blank LUT (`out = cfg[in]`) and the serial key register (resets to 0) |
+| `tools/lutlock/` | LUT-Lock Python tooling: netlist model, metrics, Verilator cross-check, traces, placement (`place.py`), locking/emission (`emit.py`, `lock.py`), CNF/SAT equivalence (`cnf.py`) (+ tests) |
 | `yosys/equiv.sh` | Formal RTL-vs-netlist equivalence (Yosys miter + SAT) |
 | `results/` | Generated tables (block metrics; later attack results) |
 | `env.sh` | Shell environment setup for either toolchain |

@@ -30,11 +30,31 @@ GATE_INPUTS = {
 # Short gate names (used in reports and, later, .bench)
 SHORT = {t: t.strip("$_") for t in GATE_INPUTS}
 
+# LUT-Lock LUTs (created by the locking tool, never by Yosys):
+#   type "$_LUT2_"/"$_LUT3_", ins = [a, b, (c,)] + [cfg0, cfg1, ...] (cfg = key bits)
+#   out = cfg[{c,b,a}]
+LUT_TYPES = {"$_LUT2_": 2, "$_LUT3_": 3}
+SHORT.update({"$_LUT2_": "LUT2", "$_LUT3_": "LUT3"})
+
+
+def lut_n(gtype: str) -> int:
+    return LUT_TYPES.get(gtype, 0)
+
 ONES = np.uint64(0xFFFFFFFFFFFFFFFF)
 
 
 def eval_gate(gtype: str, ins: list[np.ndarray]) -> np.ndarray:
     """Evaluate one gate on bit-parallel uint64 operands (in GATE_INPUTS pin order)."""
+    n = LUT_TYPES.get(gtype)
+    if n:
+        data, cfg = ins[:n], ins[n:]
+        out = np.zeros_like(data[0])
+        for idx in range(1 << n):
+            term = cfg[idx]
+            for k in range(n):
+                term = term & (data[k] if (idx >> k) & 1 else ~data[k])
+            out = out | term
+        return out
     if gtype == "$_BUF_":
         return ins[0]
     if gtype == "$_NOT_":
@@ -182,6 +202,22 @@ class Netlist:
     @property
     def n_po(self) -> int:
         return len(self.po_bits)
+
+    def port(self, name: str) -> Port:
+        return next(p for p in self.ports if p.name == name)
+
+    def pi_index(self) -> dict:
+        """(port name, bit) -> index into pi_bits."""
+        out, k = {}, 0
+        for p in self.ports:
+            if p.direction == "input":
+                for i in range(len(p.bits)):
+                    out[(p.name, i)] = k
+                    k += 1
+        return out
+
+    def po_names(self) -> list:
+        return [(p.name, i) for p in self.ports if p.direction == "output" for i in range(len(p.bits))]
 
     def port_slices(self, direction: str):
         """[(port name, offset, width)] in vector order for 'input' or 'output'."""

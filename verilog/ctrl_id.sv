@@ -25,6 +25,11 @@ module ctrl_id (
     // slot 1 of the instruction currently in COM (the LS slot)
     input                    ex_valid1,
     input                    ex_is_load1,
+    // LUT-Lock key slice. Unused by this RTL; the locked netlist that replaces
+    // this module in locked builds programs its LUTs from it.
+    /* verilator lint_off UNUSEDSIGNAL */
+    input  [`KEY_ID_BITS-1:0] key,
+    /* verilator lint_on UNUSEDSIGNAL */
 
     output CTRL        [1:0] ctrl,
     output REG_IDX     [1:0] destReg,

@@ -19,7 +19,7 @@ import tempfile
 from .netlist import Netlist
 
 
-def make_tb(nl: Netlist, n: int) -> str:
+def make_tb(nl: Netlist, n: int, module: str | None = None) -> str:
     ins, outs = nl.port_slices("input"), nl.port_slices("output")
     conns = [f".{p}(in_vec[{o + w - 1}:{o}])" for p, o, w in ins]
     conns += [f".{p}(out_vec[{o + w - 1}:{o}])" for p, o, w in outs]
@@ -29,7 +29,7 @@ module vcheck_tb;
   wire  [{nl.n_po - 1}:0] out_vec;
   logic [{nl.n_pi - 1}:0] mem [0:{n - 1}];
   integer f, i;
-  {nl.top} dut ({", ".join(conns)});
+  {module or nl.top} dut ({", ".join(conns)});
   initial begin
     $readmemh("in.hex", mem);
     f = $fopen("out.hex", "w");
@@ -47,8 +47,14 @@ endmodule
 
 def vcheck(json_path: str, vg_path: str, n: int = 4096, seed: int = 1, workdir: str | None = None) -> int:
     """Returns the number of mismatching vectors (0 = agree). Raises if Verilator fails."""
+    return vcheck_netlist(Netlist.from_yosys_json(json_path), [vg_path], n=n, seed=seed, workdir=workdir)
+
+
+def vcheck_netlist(nl: Netlist, sources: list[str], module: str | None = None, n: int = 4096,
+                   seed: int = 1, workdir: str | None = None) -> int:
+    """Python model `nl` vs Verilator on `sources` (top `module`, default nl.top), on n
+    random vectors over all PIs (including any key port). Returns #mismatches."""
     import random
-    nl = Netlist.from_yosys_json(json_path)
     rng = random.Random(seed)
     vecs = [rng.getrandbits(nl.n_pi) for _ in range(n)]
     py_out = nl.eval_ints(vecs)
@@ -56,13 +62,13 @@ def vcheck(json_path: str, vg_path: str, n: int = 4096, seed: int = 1, workdir: 
     tmp = workdir or tempfile.mkdtemp(prefix="vcheck_")
     try:
         with open(os.path.join(tmp, "tb.sv"), "w") as f:
-            f.write(make_tb(nl, n))
+            f.write(make_tb(nl, n, module))
         hexw = (nl.n_pi + 3) // 4
         with open(os.path.join(tmp, "in.hex"), "w") as f:
             f.writelines(f"{v:0{hexw}x}\n" for v in vecs)
         cmd = ["verilator", "--binary", "-Wno-fatal", "-Wno-lint", "-Wno-style", "--timing",
-               "--top-module", "vcheck_tb", "--Mdir", "obj", "-o", "../sim", "tb.sv",
-               os.path.abspath(vg_path)]
+               "--top-module", "vcheck_tb", "--Mdir", "obj", "-o", "../sim", "tb.sv"] + \
+              [os.path.abspath(x) for x in sources]
         r = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True)
         if r.returncode != 0:
             raise RuntimeError(f"verilator failed:\n{r.stdout}\n{r.stderr}")

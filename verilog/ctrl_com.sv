@@ -22,6 +22,11 @@ module ctrl_com (
     input  logic       mem_valid,      // mem2proc_valid[0]
     input  logic       addr_match,     // mem2proc_addr[0] == ls2mem_addr
     input  logic       addr_fault,     // slot-1 address has bits [31:20] set
+    // LUT-Lock key slice. Unused by this RTL; the locked netlist that replaces
+    // this module in locked builds programs its LUTs from it.
+    /* verilator lint_off UNUSEDSIGNAL */
+    input  logic [`KEY_COM_BITS-1:0] key,
+    /* verilator lint_on UNUSEDSIGNAL */
 
     output MEM_COMMAND ls2mem_command,
     output logic       load_complete,

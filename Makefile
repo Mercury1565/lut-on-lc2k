@@ -146,6 +146,20 @@ GATE_BLOCKS = ctrl_id ctrl_com
 GATE_RTL    = $(GATE_BLOCKS:%=verilog/%.sv) verilog/decoder.sv
 GATE_FILES  = $(filter-out $(GATE_RTL), $(SOURCES)) $(GATE_BLOCKS:%=synth/%.vg)
 
+# Locked build (LUT-Lock Phase 3): like the gate build, but ctrl_id/ctrl_com are the
+# LOCKED netlists written by `make lock` (LUTs + key register), compiled with -DLOCKED so
+# sys_defs.svh picks up build/lock/key_layout.svh. Run with the key: +KEY=<file>.
+LOCK_DIR      = build/lock
+LOCK_ID_N    ?= 8
+LOCK_COM_N   ?= 4
+LOCK_STRATEGY ?= lutlock
+LOCK_SEED    ?= 1
+LOCKED_FILES  = $(filter-out $(GATE_RTL), $(SOURCES)) \
+                $(GATE_BLOCKS:%=$(LOCK_DIR)/%_locked.v) $(GATE_BLOCKS:%=$(LOCK_DIR)/%.v)
+# key used by the locked runs: default = the correct key; KEY=none = unprogrammed chip
+KEY ?= $(LOCK_DIR)/key.hex
+KEY_FLAG = $(if $(filter none,$(KEY)),,+KEY=$(abspath $(KEY)))
+
 # DC netlists need the structural cell library; Yosys netlists are plain Verilog
 SYN_LIB = $(if $(filter dc,$(SYNTH)),$(LIB),)
 
@@ -252,6 +266,19 @@ build/gate.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(GATE_FILES) $(H
 	    $(VTESTBENCH) $(GATE_FILES) > build/gate.simv.log 2>&1 || { cat build/gate.simv.log; exit 1; }
 	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/gate.simv.log)
 
+# RTL build that also writes per-cycle input vectors of ctrl_id/ctrl_com (LUT-Lock rule 2)
+build/trace.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(SOURCES) $(HEADERS) | build
+	@$(call PRINT_COLOR, 3, compiling the control-trace executable $@ with Verilator)
+	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) -DCTRL_TRACE --Mdir build/obj_trace -o ../trace.simv \
+	    $(VTESTBENCH) $(SOURCES) > build/trace.simv.log 2>&1 || { cat build/trace.simv.log; exit 1; }
+	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/trace.simv.log)
+
+build/locked.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(LOCK_DIR)/key.hex $(LOCKED_FILES) $(HEADERS) | build
+	@$(call PRINT_COLOR, 3, compiling the LOCKED executable $@ with Verilator)
+	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) -DLOCKED +incdir+$(LOCK_DIR) --Mdir build/obj_locked -o ../locked.simv \
+	    $(VTESTBENCH) $(LOCKED_FILES) > build/locked.simv.log 2>&1 || { cat build/locked.simv.log; exit 1; }
+	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/locked.simv.log)
+
 build/syn.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(SYNTH_FILES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the synthesis executable $@ with Verilator)
 	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) --Mdir build/obj_syn -o ../syn.simv \
@@ -316,6 +343,35 @@ pytest: $(EQUIV_BLOCKS:%=synth/%.vg)
 .PHONY: equiv-gate block-metrics pytest
 
 ########################################
+# ---- LUT-Lock Phase 3: locking ---- #
+########################################
+
+# Lock ctrl_id/ctrl_com: placement from workload traces, then locked netlists, key.hex,
+# key_layout.svh, .bench and lock.json in build/lock/. The tool verifies (sim + SAT)
+# locked(correct key) == original before writing anything.
+# Parameters: LOCK_ID_N, LOCK_COM_N, LOCK_STRATEGY (lutlock|random), LOCK_SEED.
+# To re-lock with other parameters: make relock LOCK_ID_N=.. (overwrites build/lock files)
+LUTLOCK_PY = $(wildcard tools/lutlock/*.py)
+$(LOCK_DIR)/key.hex: $(GATE_BLOCKS:%=synth/%.vg) verilog/lut.sv $(PROGRAMS:programs/%=output_trace/%.out) $(LUTLOCK_PY) | build
+	PATH="$(PATH)" PYTHONPATH=tools $(PY) -m lutlock.lock --out $(LOCK_DIR) --traces output_trace \
+	    --strategy $(LOCK_STRATEGY) --seed $(LOCK_SEED) \
+	    --block ctrl_id=$(LOCK_ID_N) --block ctrl_com=$(LOCK_COM_N) --report results/lock_report.md
+lock: $(LOCK_DIR)/key.hex
+$(GATE_BLOCKS:%=$(LOCK_DIR)/%_locked.v) $(GATE_BLOCKS:%=$(LOCK_DIR)/%.v): $(LOCK_DIR)/key.hex ;
+relock:
+	rm -f build/lock/key.hex
+	$(MAKE) lock
+
+# Formal (Yosys): RTL block == locked netlist with the correct key tied on
+equiv-locked: $(LOCK_DIR)/key.hex
+	@for m in $(GATE_BLOCKS); do \
+	    (cd synth && MODULE=$$m SOURCES="verilog/$$m.sv verilog/decoder.sv" YOSYS=$(YOSYS) \
+	        NETLIST="$(abspath $(LOCK_DIR))/$${m}_locked.v $(abspath $(LOCK_DIR))/$${m}_ck.v $(abspath verilog/lut.sv)" \
+	        ../yosys/equiv.sh) || { echo "equiv-locked: FAIL for $$m"; exit 1; }; \
+	done
+.PHONY: lock relock equiv-locked
+
+########################################
 # ---- Program Memory Compilation ---- #
 ########################################
 
@@ -365,11 +421,21 @@ output_gate/%.out: programs/build/%.mem build/gate.simv | output_gate
 	cd build && ./gate.simv $(SIM_RUN_FLAGS) +MEMORY=../$< +OUTPUT=../output_gate/$* > ../output_gate/$*.log
 	@$(call PRINT_COLOR, 2, finished running gate.simv on $<, output is in output_gate/$*.{out cpi wb fmem ppln})
 
+# Locked runs are always re-run (the key may change between invocations)
+output_locked/%.out: programs/build/%.mem build/locked.simv FORCE | output_locked
+	@rm -f output_locked/$*.out output_locked/$*.fmem output_locked/$*.wb output_locked/$*.cpi output_locked/$*.ppln output_locked/$*.log
+	cd build && { ./locked.simv $(SIM_RUN_FLAGS) +MEMORY=../$< +OUTPUT=../output_locked/$* $(KEY_FLAG) > ../output_locked/$*.log 2>&1 \
+	    || echo "@@@ SIMULATION ABORTED (exit $$?)" >> ../output_locked/$*.log; }
+
+output_trace/%.out: programs/build/%.mem build/trace.simv | output_trace
+	cd build && ./trace.simv $(SIM_RUN_FLAGS) +MEMORY=../$< +OUTPUT=../output_trace/$* > ../output_trace/$*.log
+
 # Allow us to type 'make <my_program>.out' instead of 'make output/<my_program>.out'
 ./%.out: output/%.out ;
 ./%.hsyn: output_hsyn/%.out ;
 ./%.syn: output_syn/%.out ;
 ./%.gate: output_gate/%.out ;
+./%.locked: output_locked/%.out ;
 
 .PHONY: ./%.out ./%.hsyn ./%.syn ./%.gate
 
@@ -383,6 +449,11 @@ simulate_all: build/simv assemble_all $(PROGRAMS:programs/%=output/%.out)
 simulate_all.hsyn: build/hsyn.simv assemble_all $(PROGRAMS:programs/%=output_hsyn/%.out)
 simulate_all.syn: build/syn.simv assemble_all $(PROGRAMS:programs/%=output_syn/%.out)
 simulate_all.gate: build/gate.simv assemble_all $(PROGRAMS:programs/%=output_gate/%.out)
+simulate_all.locked: build/locked.simv assemble_all $(PROGRAMS:programs/%=output_locked/%.out)
+# control-block input traces for every program (output_trace/<prog>.ctrl_{id,com}.trace)
+traces: build/trace.simv assemble_all $(PROGRAMS:programs/%=output_trace/%.out)
+	@$(call PRINT_COLOR, 2, control traces written to output_trace/)
+.PHONY: traces
 .PHONY: simulate_all simulate_all.hsyn simulate_all.syn simulate_all.gate
 
 ########################
@@ -410,7 +481,13 @@ regress.syn: simulate_all.syn
 	scripts/regress.sh output_syn
 regress.gate: simulate_all.gate
 	scripts/regress.sh output_gate
-.PHONY: golden regress regress.hsyn regress.syn regress.gate
+# with the correct key this must pass 36/36; with KEY=none (or a wrong key) it must fail
+regress.locked: simulate_all.locked
+	@echo "key: $(KEY)"
+	@scripts/failure_classes.sh output_locked
+	scripts/regress.sh output_locked
+.PHONY: golden regress regress.hsyn regress.syn regress.gate regress.locked simulate_all.locked FORCE
+FORCE:
 
 ########################
 # ---- Waveforms ---- #
@@ -468,7 +545,7 @@ endif
 
 # Targets that need these directories should add them after a pipe.
 # ex: "target: dep1 dep2 ... | build"
-build synth output output_hsyn output_syn output_gate results programs/build:
+build synth output output_hsyn output_syn output_gate output_trace output_locked results programs/build:
 	mkdir -p $@
 
 #####################
@@ -481,7 +558,7 @@ build synth output output_hsyn output_syn output_gate results programs/build:
 
 clean:
 	@$(call PRINT_COLOR, 2, removing per-run output files)
-	-rm -rf output output_hsyn output_syn output_gate *.vcd
+	-rm -rf output output_hsyn output_syn output_gate output_trace output_locked *.vcd
 
 burn: clean
 	@$(call PRINT_COLOR, 3, removing compiled executable files)

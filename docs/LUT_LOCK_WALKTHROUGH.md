@@ -281,14 +281,14 @@ It prints a summary table. The full grid is `make attack` (hours).
 - [x] Golden outputs generated **before** any edit, from the tagged baseline.
 - [x] Refactor is cycle-exact (`.ppln` diff empty), not just architecturally equal.
 - [x] No opcode compare outside `decoder` (`make check-ctrl`).
-- [ ] LUT bit order identical across Verilog, numpy and `.bench` (unit test).
-- [ ] Locked netlist is never synthesized with a constant key.
-- [ ] `key_reg` resets to 0, never to the key.
-- [ ] Signal probability for the CPU comes from workload traces, not uniform vectors.
+- [x] LUT bit order identical across Verilog, numpy and `.bench` (unit test).
+- [x] Locked netlist is never synthesized with a constant key.
+- [x] `key_reg` resets to 0, never to the key.
+- [x] Signal probability for the CPU comes from workload traces, not uniform vectors.
 - [ ] A SAT attack "success" is checked by equivalence, not key equality.
 - [ ] Decoder-only security numbers are not presented as meaningful (4 inputs).
 - [ ] The raw instruction-bit bypass is reported, not omitted.
-- [ ] Timeouts (200k cycles) in wrong-key runs are classified as failures, not crashes.
+- [x] Timeouts (200k cycles) in wrong-key runs are classified as failures, not crashes.
 - [ ] `470synth.tcl` defects are fixed (or noted) if CAEN DC numbers are ever wanted.
 
 ## 9. Verification summary (what "done" means)

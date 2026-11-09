@@ -16,6 +16,7 @@ module stage_id (
     input   reset,          // system reset
     input   mispredict,
     input   load_complete,
+    input   [`KEY_ID_BITS-1:0] key,     // LUT-Lock key slice for ctrl_id
 
     input COM_PACKET    wb2rf_pipe,
 
@@ -61,6 +62,7 @@ module stage_id (
         .load_complete   (load_complete),
         .ex_valid1       (id2ex_pipe.valid[1]),
         .ex_is_load1     (id2ex_pipe.ctrl[1].is_load),
+        .key             (key),
         .ctrl            (next_id2ex_pipe.ctrl),
         .destReg         (next_id2ex_pipe.destReg),
         .valid           (next_id2ex_pipe.valid),

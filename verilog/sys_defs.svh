@@ -16,6 +16,23 @@
  * Modify these or define new ones in this file at your own discretion.
 */
 
+// ---- LUT-Lock key layout (Phase 3) ----
+// The key register holds {ID key, COM key}: the ID block's key in the upper
+// KEY_ID_BITS bits, the COM block's key in the lower KEY_COM_BITS bits.
+// Locked builds (-DLOCKED) take the widths from build/lock/key_layout.svh, which
+// tools/lutlock writes together with the locked netlists and key.hex. Unlocked
+// builds use 1-bit placeholders: the key ports exist but nothing reads them.
+`ifdef LOCKED
+`include "key_layout.svh"
+`endif
+`ifndef KEY_ID_BITS
+`define KEY_ID_BITS 1
+`endif
+`ifndef KEY_COM_BITS
+`define KEY_COM_BITS 1
+`endif
+`define KEY_BITS (`KEY_ID_BITS + `KEY_COM_BITS)
+
 // ---- Control bundle (LUT-Lock Phase 1) ----
 // All opcode interpretation happens in decoder.sv, which turns an LC2K opcode into
 // this bundle. The rest of the pipeline uses only these bits, never the opcode.

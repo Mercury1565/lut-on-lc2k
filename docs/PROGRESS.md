@@ -9,14 +9,109 @@ This is the running record of what has been done, how it was checked, and how ea
 | 0 | Environment, golden baseline | ✅ done (2026-11-01, Linux) | `phase0` (c138b26) |
 | 0b | Port the flow to macOS (arm64) | ✅ done (2026-11-09) | dd88f33 |
 | 1 | Control refactor, no locking | ✅ done (2026-11-09) | c58d43f (branch `phase1-ctrl-refactor`) |
-| 2 | Gate-level drop-in of the ctrl blocks | ✅ done (2026-11-09) | branch `phase2-gate-dropin` |
-| 3 | LUT/key hardware + locking tool | ⏳ next | |
-| 4 | SAT-attack security evaluation | not started | |
+| 2 | Gate-level drop-in of the ctrl blocks | ✅ done (2026-11-09) | e4dc162 (branch `phase2-gate-dropin`) |
+| 3 | LUT/key hardware + locking tool | ✅ done (2026-11-09) | branch `phase3-locking` |
+| 4 | SAT-attack security evaluation | ⏳ next | |
 | 5 | Wrong-key study + Trojans + `make demo` | not started | |
 
 Git tags:
 - `baseline` = 1f02519, the pristine course starter.
 - `phase0` = c138b26, the same RTL plus the working toolchain. All golden outputs come from the `phase0` RTL.
+
+---
+
+## Phase 3: LUT/key hardware and the locking tool (2026-11-09)
+
+### Goal, and how it serves the PDF
+This phase does what the PDF's steps 1–3 describe:
+1. **Verilog:** a blank LUT module, and a key register loaded at start-up.
+2. **Locking tool:** read the Yosys netlist, apply the placement rules, swap gates for LUTs, emit the correct key.
+3. **Correctness:** the correct key runs every program exactly like the original, and wrong keys fail.
+
+After this phase the processor's control logic is **locked**. Without the key, the netlist a foundry receives shows 12 blank 2-input functions inside `ctrl_id`/`ctrl_com`, and the chip doesn't work.
+
+### What was built
+**Hardware (`verilog/`)**
+| File | What |
+|---|---|
+| `lut.sv` | `out = cfg[in]`, `in = {c,b,a}`, so `cfg[{c,b,a}]` with `a` = the replaced gate's first pin. |
+| `key_reg.sv` | Serial-in shift register (`key_shift_en`, `key_si`). Reset clears it to **0**, never to the key. Shifting has priority over reset, so the key loads while the core is held in reset. MSB first. |
+| `cpu.sv` | **Two new ports**, `key_shift_en` and `key_si`. This is the intended, documented change to the course interface. `key_reg #(KEY_BITS)` feeds `{ctrl_id key, ctrl_com key}` through the stages. |
+| `sys_defs.svh` | `KEY_ID_BITS`/`KEY_COM_BITS`/`KEY_BITS`. Locked builds take them from `build/lock/key_layout.svh`; unlocked builds use 1-bit placeholders that nothing reads. |
+| `ctrl_id.sv`, `ctrl_com.sv`, `stage_*.sv` | A `key` port threaded through. The RTL ignores it; in locked builds the locked netlist replaces the module and uses it. |
+| `test/cpu_test.sv` | `+KEY=<hex>` shifts the key in during reset, ending on the same posedge where the original flow released reset. Cycle counting starts at reset release, so all outputs stay cycle-exact. With no `+KEY`, the key stays 0 (an unprogrammed chip). `-DCTRL_TRACE` writes per-cycle traces of the blocks' inputs and outputs. |
+
+**Tool (`tools/lutlock/`)**
+| Module | What |
+|---|---|
+| `trace.py` | Reads the workload traces (`make traces` → `output_trace/<prog>.ctrl_{id,com}.trace`), packs them as netlist PI vectors, gives workload signal probability p1 per gate, and checks the netlist against the traced outputs. |
+| `place.py` | Placement. `lutlock` applies rules 1–4; `random` picks uniformly with no rules (the paper's baseline). Also `capacity()`, the most LUTs the rules allow. |
+| `emit.py` | `lock_netlist()` turns a placement into a locked netlist plus the correct key (each LUT's cfg = the replaced gate's truth table). It writes `<b>_locked.v`, the drop-in `<b>.v`, `<b>_ck.v` (correct key tied on, **for proofs only**, never compiled into a CPU build), `<b>.bench` (LUTs as AND/OR/NOT over `keyinput<i>`) and `<b>.key`. It also has a `.bench` reader. |
+| `cnf.py` | Tseitin CNF for every gate type, including LUTs; a miter; `equivalent()` via PySAT/CaDiCaL. This is the base the Phase 4 SAT attack builds on. |
+| `lock.py` | The `make lock` CLI: place → lock → **verify before writing anything** (sim on 2^14 random vectors + all 100,815 traced cycles; SAT proof for the correct key; the zero key must differ; `.bench` round trip). Then writes `key.hex`, `key_layout.svh`, `lock.json` and `results/lock_report.md`. |
+
+**Make targets:** `traces`, `lock` / `relock` (`LOCK_ID_N`, `LOCK_COM_N`, `LOCK_STRATEGY`, `LOCK_SEED`), `regress.locked` (`KEY=<file>|none`, prints failure classes via `scripts/failure_classes.sh`), `<prog>.locked`, `equiv-locked`.
+
+### Placement rules as implemented (`place.py`)
+1. **Few outputs:** PO bits are visited in ascending order of cone size. Inside a cone, gates are ranked by `po_reach`, the number of PO bits a gate feeds, lowest first.
+2. **Rarely changing:** tie-break on |p1 − 0.5|, with p1 from **workload traces** (100,815 cycles over 36 programs), not uniform vectors. Uniform vectors find 0 skewed candidates in `ctrl_com`; the workload finds 22 of 37.
+3. **No LUT next to a LUT:** a gate is illegal if a gate driving it, or a gate it drives, is already a LUT.
+4. **Off the critical path:** unit delay, with LUT2 = 2 and LUT3 = 3. A gate is legal only if the block's depth stays within budget (default: unchanged).
+
+Selection is round-robin over the POs: each visit takes the best legal gate of that PO's cone, until N are placed. Rule 1 ranks ahead of rule 2, which is why some chosen gates have p1 ≈ 0.7 while others are ≈ 0.0001.
+
+### Result: the default lock (`make lock`: 8 LUTs in ctrl_id, 4 in ctrl_com, 48 key bits)
+From `results/lock_report.md`:
+
+| block | LUTs (rules allow up to) | key bits | area (MUX2-eq.) | depth | adjacent LUT pairs |
+|---|---|---|---|---|---|
+| ctrl_id | 8 (31) | 32 | 109 → 125 (+15 %) | 14 → 14 | 0 |
+| ctrl_com | 4 (13) | 16 | 40 → 48 (+20 %) | 10 → 10 | 0 |
+
+The random baseline (`make relock LOCK_STRATEGY=random LOCK_SEED=7`) also works end to end (36/36 with its key, both proofs pass), but shows what the rules prevent: one LUT3, one **adjacent LUT pair**, and depth **14 → 16** and **10 → 12**.
+
+### Verification (exit gate; clean tree: `make nuke` + traces → lock → build)
+| Check | Command | Result |
+|---|---|---|
+| Correct key, cycle-exact | `make regress.locked` | **36/36** byte-identical to golden; the log confirms "Loading 48-bit key" |
+| Formal: RTL == locked(correct key) | `make equiv-locked` (Yosys) | ctrl_id, ctrl_com **proven**. A mutant with two LUTs' key slices swapped **fails**. |
+| Formal, second engine | `lock.py` (PySAT/CaDiCaL miter) | UNSAT for the correct key; the zero key is SAT (differs) |
+| Unprogrammed chip | `make regress.locked KEY=none` | **0/36**: 33 memory fault, 3 timeout |
+| Random wrong keys | 3 random 48-bit keys | **0/36** each. Key 1: 35 timeout + 1 mem-fault. Key 2: 33 illegal + 2 mem-fault + 1 aborted. Key 3: 36 aborted. |
+| Traces are faithful | `trace.check_against_trace` | netlist(traced inputs) == traced outputs on **100,815/100,815** cycles, both blocks |
+| Unit tests | `make pytest` | **65/65** (42 new; see below) |
+| Earlier gates | `regress` / `.hsyn` / `.syn` / `.gate`, `equiv-gate`, `check-ctrl`, `test-decoder` | all 36/36, 3/3 proven, PASS, 16/16 |
+| Lint | `make lint` | 20 warnings, same as `phase0` (a `key_reg` width warning was fixed) |
+
+"aborted" means a wrong key drove the hardware into an illegal state: both slots wrote one register in the same cycle, violating the regfile's `unique if` assertion. The run recipe records it and continues, and it counts as a failure. Each locked run first deletes its old outputs. Before that fix, one wrong-key run was misread as "33 illegal" from stale files.
+
+New tests (`tools/lutlock/tests/test_lock.py`):
+- the LUT bit order is identical in the Python model, Verilog `lut.sv` (Verilator) and `.bench`, for LUT2 and LUT3
+- LUT(truth table) == gate, for all 9 gate types
+- rules 3 and 4 hold for N = 1, 4, 8, 100 on both blocks; capacity is maximal; random placement is seeded
+- each LUT's cfg is the replaced gate's truth table
+- the correct key is sim- and SAT-equivalent; the zero key and 5 random keys are provably not
+- single-bit key errors: some are caught (some are legitimately equivalent, which is why success is judged by equivalence, not key equality)
+- the emitted locked Verilog matches the Python model for arbitrary keys (Verilator)
+- the netlist reproduces the traced CPU outputs
+
+### Notes and deviations
+- **Whole-CPU synthesis (unlocked) moved 7728 → 7299 cells, depth 82 → 83.** The flip-flop count is identical (939). Only ABC's combinational mapping changed (≈ +220 MUX, ≈ −650 AND/NAND/OR/ORNOT), because the elaborated netlist's shape changed with the new ports. `regress.syn` is 36/36, so behaviour is unchanged. It's a synthesis artefact, not a design change.
+- There's no VCS (CAEN) variant of `build/locked.simv` yet; Verilator only.
+- `make relock` deletes only `build/lock/key.hex` (the tool overwrites the other files). A recursive delete of a Make variable was deliberately avoided.
+- Wrong-key behaviour is only sampled here (no key + 3 keys). The systematic study (1000 keys, single-LUT errors, corruptibility) is Phase 5 (walkthrough §6.4).
+
+### Independent review (fresh agent, read-only) and fixes
+| Finding | Action |
+|---|---|
+| **Key leak:** each LUT in `*_locked.v` had a `// replaces a NAND gate` comment and a Yosys-cell-derived instance name. The gate type *is* the LUT's correct config, so the comments spelled out the whole key. | **Fixed.** LUTs are now `lut_<j>` with no comment. New test `test_locked_verilog_does_not_leak_key`. |
+| **Rule 3 bypass via an inverter:** LUT → NOT → LUT was accepted (in ctrl_com), but an inverter folds into a LUT for free. | **Fixed.** `place.py` adjacency looks through NOT/BUF chains (`lut_drivers`/`lut_loads`). New test `test_rule3_holds_through_inverters`. ctrl_com capacity moved 12 → 13 because the greedy order changed. |
+| **Stale build:** `build/locked.simv` did not depend on the RTL sources. | **Fixed.** It now depends on `$(LOCKED_FILES)`. |
+| **Security weakness:** 11 of 12 LUTs drive a block output directly, and 2 read only block inputs. At block level (the SAT-attack model) such a LUT's function is easy to observe. This follows from rule 1 ("few outputs") with no minimum-depth constraint. | **Reported, not changed.** Phase 4 will measure it (SAT attack on the blocks). An "internal-only" variant (LUT not adjacent to a PI or PO) is a candidate experiment. |
+| Wrong keys are proven non-equivalent only combinationally. A wrong LUT config that differs only on input combinations the programs never produce (e.g. a gate with workload p1 = 1.0) could still pass 36/36. | **Reported.** The systematic survival rate (§6.4, single-LUT-wrong keys) is part of Phase 5. "Wrong keys fail" above means the sampled keys. |
+| OK: key constants appear only in `_ck.v` (proofs only, never in `LOCKED_FILES`); `key_reg` resets to 0; a missing/absent key cannot act as the correct one; bit order consistent on a concrete LUT; CNF clauses brute-force correct for all gate types, LUT2 and LUT3; all 48 single-bit key flips are non-equivalent. | — |
+
+**Lab-side files contain the key:** `build/lock/{key.hex,*.key,*_ck.v,lock.json}` and `results/lock_report.md`, which lists each LUT's correct cfg. That is intended for this research repo; none of them is part of the netlist a foundry would receive (`*_locked.v` + wrappers + `lut.sv` + `key_reg.sv`).
 
 ---
 
@@ -192,8 +287,8 @@ Housekeeping: Make 3.81 ignores `.SHELLFLAGS`, so `pipefail` is only active with
 
 ---
 
-## Next: Phase 3 (LUT/key hardware + locking tool)
-- Verilog: `verilog/lut.sv` (`out = cfg[in]`, `cfg[{c,b,a}]`), `verilog/key_reg.sv` (shift register, resets to 0), plus the `key_shift_en`/`key_si` ports on `cpu` and the testbench `+KEY=` loader.
-- Workload traces (#17) for signal probability on the CPU blocks.
-- `tools/lutlock` `place.py` (rules 1–4 and a random strategy), `emit.py` (locked `.vg`, `key.hex`, `key_layout.svh`, `.bench`).
-- Exit gates: `regress.locked` 36/36 with the correct key, `equiv` of locked(correct key) vs the original netlist, plus unit tests for bit order and rule 3.
+## Next: Phase 4 (SAT-attack security evaluation)
+- `tools/lutlock/attack.py`: the oracle-guided SAT attack (Subramanyan et al. 2015) on the `.bench`/netlist model. It reuses `cnf.py` (two key copies, DIP loop) and the original netlist as the oracle. A recovered key is judged by **equivalence** (`cnf.equivalent`), not key equality.
+- ISCAS-85 benchmarks (c432/c880 for quick checks, c6288/c7552 for the paper's comparison) in `benchmarks/iscas85/`. The `.bench` reader needs n-input gates (already folded into 2-input gates).
+- Grid: circuits × LUT count × {random, lutlock} × seeds, with a timeout. Record DIPs, time and memory into `results/attack_*.csv`.
+- Expectation, stated up front: the processor blocks will fall quickly (small cones; the decoder has 4 inputs). ISCAS should show the LUT-Lock vs random gap.

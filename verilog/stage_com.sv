@@ -14,6 +14,7 @@
 
 module stage_com (
     input   ID_PACKET id2ex_pipe,
+    input   [`KEY_COM_BITS-1:0] key,    // LUT-Lock key slice for ctrl_com
 
     // Memory inputs and outputs
     input MEM_BLOCK [`BUS_WIDTH-1:0] mem2proc_data,  // Data coming back from memory
@@ -84,6 +85,7 @@ module stage_com (
         .mem_valid     (mem2proc_valid[0]),
         .addr_match    (mem2proc_addr[0] == ls2mem_addr),
         .addr_fault    (result[1][31:20] != '0),
+        .key           (key),
         .ls2mem_command(ls2mem_command),
         /* verilator lint_off PINCONNECTEMPTY */
         .load_complete (),               // only used inside ctrl_com (cpu.sv uses wb2rf_pipe.valid[1])

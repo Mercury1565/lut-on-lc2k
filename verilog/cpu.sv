@@ -14,6 +14,11 @@ module cpu (
     input clock,    // System clock
     input reset,    // System reset
 
+    // LUT-Lock key programming port (an intentional addition to the course's frozen
+    // interface): the key is shifted in MSB first while reset is held.
+    input key_shift_en,
+    input key_si,
+
     // Memory inputs and outputs
     input MEM_BLOCK [`BUS_WIDTH-1:0] mem2proc_data,  // Data coming back from memory
     input ADDR      [`BUS_WIDTH-1:0] mem2proc_addr,  // Address of data coming back from memory
@@ -73,6 +78,21 @@ module cpu (
 
     //////////////////////////////////////////////////
     //                                              //
+    //              LUT-Lock key register           //
+    //                                              //
+    //////////////////////////////////////////////////
+
+    logic [`KEY_BITS-1:0] key;
+    key_reg #(.KEY_BITS(`KEY_BITS)) key_register (
+        .clock,
+        .reset,
+        .key_shift_en,
+        .key_si,
+        .key
+    );
+
+    //////////////////////////////////////////////////
+    //                                              //
     //                   Stages                     //
     //                                              //
     //////////////////////////////////////////////////
@@ -97,6 +117,7 @@ module cpu (
         .reset,
         .mispredict,
         .load_complete,
+        .key(key[`KEY_BITS-1:`KEY_COM_BITS]),
         .wb2rf_pipe,
         .if2id_pipe,
         .id2ex_pipe,
@@ -105,6 +126,7 @@ module cpu (
 
     stage_com com_stage (
         .id2ex_pipe,
+        .key(key[`KEY_COM_BITS-1:0]),
         .mem2proc_data,
         .mem2proc_addr,
         .mem2proc_valid,
