@@ -1,0 +1,13 @@
+Exit status:
+@@@ System halted on illegal instruction
+Final Unified Memory contents (hexadecimal : decimal : ascii):
+@@@ mem[0x00000] = 0x20100007 :   537919495
+@@@ mem[0x00001] = 0x1100002 :    17825794
+@@@ mem[0x00002] = 0x30200008 :   807403528
+@@@ mem[0x00003] = 0x70000000 :  1879048192
+@@@ mem[0x00004] = 0xa0000000 : -1610612736
+@@@ mem[0x00005] = 0x2200003 :    35651587
+@@@ mem[0x00006] = 0x60000000 :  1610612736
+@@@ mem[0x00007] = 0x00001 :           1
+@@@ mem[0x00008] = 0x00002 :           2
+@@@

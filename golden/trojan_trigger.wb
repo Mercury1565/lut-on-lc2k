@@ -1,0 +1,7 @@
+Memory writeback output (hexadecimal : decimal : ascii)
+*0x0000d = 0xffffa5a5 :      -23131
+*0x0000e = 0xffffa5a5 :      -23131
+*0x0000f = 0xffffa5a5 :      -23131
+*0x00010 = 0xffffa5a5 :      -23131
+Exit status:
+@@@ System halted after 12 instructions

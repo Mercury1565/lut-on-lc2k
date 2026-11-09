@@ -9,7 +9,15 @@
 set -euo pipefail
 
 OSS_TAG="2026-10-14"                      # pinned nightly; bump deliberately
-OSS_FILE="oss-cad-suite-linux-x64-${OSS_TAG//-/}.tgz"
+# Pick the build for this host (Linux x86-64/arm64, macOS Apple Silicon/Intel)
+case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64)   OSS_PLAT="linux-x64" ;;
+    Linux-aarch64)  OSS_PLAT="linux-arm64" ;;
+    Darwin-arm64)   OSS_PLAT="darwin-arm64" ;;
+    Darwin-x86_64)  OSS_PLAT="darwin-x64" ;;
+    *) echo "[oss] unsupported host $(uname -s)-$(uname -m)"; exit 1 ;;
+esac
+OSS_FILE="oss-cad-suite-${OSS_PLAT}-${OSS_TAG//-/}.tgz"
 OSS_URL="https://github.com/YosysHQ/oss-cad-suite-build/releases/download/${OSS_TAG}/${OSS_FILE}"
 
 PREFIX="${1:-$HOME/tools}"
@@ -28,7 +36,15 @@ else
 fi
 
 # Python venv for the locking / SAT-attack tools
-PY="${PYTHON:-python3}"
+# numpy 2.3 needs Python >= 3.11; macOS's /usr/bin/python3 is 3.9, so prefer a newer one.
+if [ -z "${PYTHON:-}" ]; then
+    for c in python3.13 python3.12 python3.11 python3; do
+        if command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+            PYTHON="$c"; break
+        fi
+    done
+fi
+PY="${PYTHON:?no Python >= 3.11 found; install one (e.g. brew install python@3.12) or set PYTHON=}"
 if [ ! -x "$REPO/.venv/bin/python" ]; then
     echo "[py] creating $REPO/.venv"
     "$PY" -m venv "$REPO/.venv"

@@ -1,0 +1,10 @@
+Cycle  |PC/IF|   IF/ID                                                         |        ID/EX        |        Reg WB         | MEM Bus
+     0 |    0|    -:-                                                          |          ,          |           ,           |
+     1 |    4|    0:  lw 0 7 0000C,noop 0 0 00000,nand 7 7 00001,nand 7 7 00002|          ,          |           ,           |
+     2 |    4|    2:  lw 0 7 0000C,noop 0 0 00000,nand 7 7 00001,nand 7 7 00002|    1:noop,    0:  lw|           ,r7=5A5A    | LOAD  [    C]
+     3 |    8|    4:nand 7 7 00003, add 0 0 00000,nand 7 7 00004,  sw 0 1 0000D|    2:nand,    3:nand|r1=FFFFA5A5,r2=FFFFA5A5|
+     4 |    8|    6:nand 7 7 00003, add 0 0 00000,nand 7 7 00004,  sw 0 1 0000D|    4:nand,    5: add|r3=FFFFA5A5,r0=0       |
+     5 |    C|    8:  sw 0 2 0000E,  sw 0 3 0000F,  sw 0 4 00010,halt 0 0 00000|    6:nand,    7:  sw|r4=FFFFA5A5,           | STORE [    D] = FFFFA5A5
+     6 |    C|    9:  sw 0 2 0000E,  sw 0 3 0000F,  sw 0 4 00010,halt 0 0 00000|          ,    8:  sw|           ,           | STORE [    E] = FFFFA5A5
+     7 |    C|    A:  sw 0 2 0000E,  sw 0 3 0000F,  sw 0 4 00010,halt 0 0 00000|          ,    9:  sw|           ,           | STORE [    F] = FFFFA5A5
+     8 |   10|    C: add 0 0 05A5A,JUNK F F FA5A5,JUNK F F FA5A5, add 0 0 00000|    B:halt,    A:  sw|           ,           | STORE [   10] = FFFFA5A5

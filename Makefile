@@ -60,6 +60,10 @@ SHELL := /bin/bash
 # pipefail: return values through pipes match the last non-zero value (useful when piping to tee)
 .SHELLFLAGS := -o pipefail -c
 
+# Clock period in ns, read portably: $(file <) needs GNU Make >= 4.2, and macOS ships 3.81.
+# (Make 3.81 also ignores .SHELLFLAGS, so pipefail is only active with newer makes.)
+CLOCK_PERIOD := $(shell cat cpu.clock)
+
 # Open-source tools (scripts/install_oss_tools.sh). Put on PATH automatically if present,
 # so 'source env.sh' is optional. A stale VERILATOR_ROOT breaks the bundled Verilator.
 OSS_CAD_SUITE ?= $(HOME)/tools/oss-cad-suite
@@ -145,18 +149,18 @@ ifeq ($(SYNTH),dc)
 
 $(CPU_SYN): $(SOURCES) $(HEADERS) 470synth.tcl cpu.clock | synth
 	@$(call PRINT_COLOR, 3, synthesizing the cpu module with DC. This might take a while...)
-	export CLOCK_PERIOD="$(file < cpu.clock)" && \
+	export CLOCK_PERIOD="$(CLOCK_PERIOD)" && \
 	cd synth && \
 	MODULE=cpu SOURCES="$(SOURCES)" \
 	dc_shell-t -f ../470synth.tcl | tee cpu-synth.out
-	@$(call PRINT_COLOR, 2, finished synthesizing $@ at $(file < cpu.clock)ns. Slack results below:)
+	@$(call PRINT_COLOR, 2, finished synthesizing $@ at $(CLOCK_PERIOD)ns. Slack results below:)
 	@grep "slack" synth/cpu.rep
 
 # a make pattern rule to generate the .vg synthesis files
 # pattern rules use the % as a wildcard to match multiple possible targets
 synth/%.vg: verilog/%.sv $(COMMON) $(HEADERS) 470synth.tcl cpu.clock | synth
 	@$(call PRINT_COLOR, 3, synthesizing the $* module with DC. This might take a while...)
-	export CLOCK_PERIOD="$(file < cpu.clock)" && \
+	export CLOCK_PERIOD="$(CLOCK_PERIOD)" && \
 	cd synth && \
 	MODULE=$* SOURCES="$< $(COMMON)" \
 	dc_shell-t -f ../470synth.tcl | tee $*-synth.out
@@ -164,17 +168,17 @@ synth/%.vg: verilog/%.sv $(COMMON) $(HEADERS) 470synth.tcl cpu.clock | synth
 
 else # SYNTH=yosys
 
-$(CPU_SYN): $(SOURCES) $(HEADERS) yosys/synth.tcl cpu.clock | synth
+$(CPU_SYN): $(SOURCES) $(HEADERS) yosys/synth.sh cpu.clock | synth
 	@$(call PRINT_COLOR, 3, synthesizing the cpu module with Yosys)
-	cd synth && CLOCK_PERIOD="$(file < cpu.clock)" MODULE=cpu SOURCES="$(SOURCES)" \
-	$(YOSYS) -q -l cpu-synth.out -c ../yosys/synth.tcl
+	cd synth && CLOCK_PERIOD="$(CLOCK_PERIOD)" MODULE=cpu SOURCES="$(SOURCES)" \
+	YOSYS=$(YOSYS) ../yosys/synth.sh
 	@$(call PRINT_COLOR, 2, finished synthesizing $@. Summary below:)
 	@grep -E "cells$$|Longest topological path" synth/cpu.rep
 
-synth/%.vg: verilog/%.sv $(COMMON) $(HEADERS) yosys/synth.tcl cpu.clock | synth
+synth/%.vg: verilog/%.sv $(COMMON) $(HEADERS) yosys/synth.sh cpu.clock | synth
 	@$(call PRINT_COLOR, 3, synthesizing the $* module with Yosys)
-	cd synth && CLOCK_PERIOD="$(file < cpu.clock)" MODULE=$* SOURCES="$< $(COMMON)" \
-	$(YOSYS) -q -l $*-synth.out -c ../yosys/synth.tcl
+	cd synth && CLOCK_PERIOD="$(CLOCK_PERIOD)" MODULE=$* SOURCES="$< $(COMMON)" \
+	YOSYS=$(YOSYS) ../yosys/synth.sh
 	@$(call PRINT_COLOR, 2, finished synthesizing $@)
 
 endif
@@ -195,21 +199,21 @@ ifeq ($(SIM),vcs)
 # the normal simulation executable will run your testbench on the original modules
 build/simv: cpu.clock $(TESTBENCH) $(SOURCES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the simulation executable $@ with VCS)
-	$(VCS) +lint=TFIPC-L $(filter-out $< $(HEADERS), $^) +define+CLOCK_PERIOD="$(file < $<)" -o $@
+	$(VCS) +lint=TFIPC-L $(filter-out $< $(HEADERS), $^) +define+CLOCK_PERIOD="$(CLOCK_PERIOD)" -o $@
 	-rm -r csrc vc_hdrs.h
 	@$(call PRINT_COLOR, 2, finished compiling $@)
 
 # the half synthesis executable runs your testbench on the original cpu with synthesized stage modules
 build/hsyn.simv: cpu.clock $(TESTBENCH) $(CPU) $(SYNTH_STAGES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the half synthesis executable $@ with VCS)
-	$(VCS) $(VCS_SYN_BAD_WARN) $(filter-out $< $(HEADERS), $^) $(SYN_LIB) +define+CLOCK_PERIOD="$(file < $<)" -o $@
+	$(VCS) $(VCS_SYN_BAD_WARN) $(filter-out $< $(HEADERS), $^) $(SYN_LIB) +define+CLOCK_PERIOD="$(CLOCK_PERIOD)" -o $@
 	-rm -r csrc vc_hdrs.h
 	@$(call PRINT_COLOR, 2, finished compiling $@)
 
 # the synthesis executable runs your testbench on the synthesized versions of your cpu module
 build/syn.simv: cpu.clock $(TESTBENCH) $(SYNTH_FILES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the synthesis executable $@ with VCS)
-	$(VCS) $(VCS_SYN_BAD_WARN) $(filter-out $< $(HEADERS), $^) $(SYN_LIB) +define+CLOCK_PERIOD="$(file < $<)" -o $@
+	$(VCS) $(VCS_SYN_BAD_WARN) $(filter-out $< $(HEADERS), $^) $(SYN_LIB) +define+CLOCK_PERIOD="$(CLOCK_PERIOD)" -o $@
 	-rm -r csrc vc_hdrs.h
 	@$(call PRINT_COLOR, 2, finished compiling $@)
 
@@ -217,19 +221,19 @@ else # SIM=verilator
 
 build/simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(SOURCES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the simulation executable $@ with Verilator)
-	$(VERILATOR) -DCLOCK_PERIOD=$(file < $<) --Mdir build/obj_simv -o ../simv \
+	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) --Mdir build/obj_simv -o ../simv \
 	    $(VTESTBENCH) $(SOURCES) > build/simv.log 2>&1 || { cat build/simv.log; exit 1; }
 	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/simv.log)
 
 build/hsyn.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(CPU) $(SYNTH_STAGES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the half synthesis executable $@ with Verilator)
-	$(VERILATOR) -DCLOCK_PERIOD=$(file < $<) --Mdir build/obj_hsyn -o ../hsyn.simv \
+	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) --Mdir build/obj_hsyn -o ../hsyn.simv \
 	    $(VTESTBENCH) $(CPU) $(SYNTH_STAGES) > build/hsyn.simv.log 2>&1 || { cat build/hsyn.simv.log; exit 1; }
 	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/hsyn.simv.log)
 
 build/syn.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(SYNTH_FILES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the synthesis executable $@ with Verilator)
-	$(VERILATOR) -DCLOCK_PERIOD=$(file < $<) --Mdir build/obj_syn -o ../syn.simv \
+	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) --Mdir build/obj_syn -o ../syn.simv \
 	    $(VTESTBENCH) $(SYNTH_FILES) > build/syn.simv.log 2>&1 || { cat build/syn.simv.log; exit 1; }
 	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/syn.simv.log)
 
@@ -243,7 +247,7 @@ simv:	build/simv ;
 # full -Wall lint of the RTL (the simulation build hides lint/style warnings)
 lint:
 	verilator --lint-only -Wall --timescale 1ns/100ps +incdir+verilog +incdir+test \
-	    -DCLOCK_PERIOD=$(file < cpu.clock) --top-module cpu $(SOURCES)
+	    -DCLOCK_PERIOD=$(CLOCK_PERIOD) --top-module cpu $(SOURCES)
 .PHONY: lint
 
 ########################################
@@ -257,9 +261,14 @@ lint:
 ASSEMBLY = $(wildcard programs/*.lc2k)
 PROGRAMS = $(ASSEMBLY:%.lc2k=%)
 
+# The course assembler is a Linux x86-64 binary. Elsewhere (e.g. macOS) use the
+# Python port tools/lc2k_asm.py, which reproduces golden/ byte-for-byte.
+# Override with: make ASM=...
+ASM ?= $(if $(filter Linux-x86_64,$(shell uname -s)-$(shell uname -m)),programs/assembler-lc2k.exe,python3 tools/lc2k_asm.py)
+
 programs/build/%.mem: programs/%.lc2k | programs/build
 	@$(call PRINT_COLOR, 5, assembling assembly file $<)
-	programs/assembler-lc2k.exe $< $@
+	$(ASM) $< $@
 
 # compile all programs in one command (use 'make -j' to run multithreaded)
 assemble_all: $(PROGRAMS:programs/%=programs/build/%.mem)
@@ -426,7 +435,7 @@ tools:
 	@echo "$(WAVE): $$(command -v $(WAVE) || echo 'NOT FOUND')"
 	@if [ -x .venv/bin/python ]; then .venv/bin/python -c "import pysat, numpy; print('python venv: pysat', pysat.__version__, '| numpy', numpy.__version__)"; \
 	    else echo "python venv: missing (run scripts/install_oss_tools.sh)"; fi
-	@echo "assembler: $$([ -x programs/assembler-lc2k.exe ] && echo ok || echo 'not executable')"
+	@echo "assembler: $(ASM)"
 .PHONY: tools
 
 ######################
