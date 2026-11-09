@@ -8,15 +8,70 @@ This is the running record of what has been done, how it was checked, and how ea
 |---|---|---|---|
 | 0 | Environment, golden baseline | ✅ done (2026-11-01, Linux) | `phase0` (c138b26) |
 | 0b | Port the flow to macOS (arm64) | ✅ done (2026-11-09) | dd88f33 |
-| 1 | Control refactor, no locking | ✅ done (2026-11-09) | branch `phase1-ctrl-refactor` |
-| 2 | Gate-level drop-in of the ctrl blocks | ⏳ next | |
-| 3 | LUT/key hardware + locking tool | not started | |
+| 1 | Control refactor, no locking | ✅ done (2026-11-09) | c58d43f (branch `phase1-ctrl-refactor`) |
+| 2 | Gate-level drop-in of the ctrl blocks | ✅ done (2026-11-09) | branch `phase2-gate-dropin` |
+| 3 | LUT/key hardware + locking tool | ⏳ next | |
 | 4 | SAT-attack security evaluation | not started | |
 | 5 | Wrong-key study + Trojans + `make demo` | not started | |
 
 Git tags:
 - `baseline` = 1f02519, the pristine course starter.
 - `phase0` = c138b26, the same RTL plus the working toolchain. All golden outputs come from the `phase0` RTL.
+
+---
+
+## Phase 2: gate-level drop-in (2026-11-09)
+
+### Goal, and how it serves the PDF
+LUT-Lock works on a **gate-level netlist**: the tool swaps chosen gates for LUTs, and the PDF's correctness step requires that the locked chip with the correct key runs every program exactly like the original. Before locking anything, Phase 2 establishes three things:
+1. **Synthesis is correct.** The CPU built with the *gate-level* `ctrl_id`/`ctrl_com` netlists in place of their RTL behaves identically on every program, and each netlist is *formally* equal to its RTL.
+2. **The Python netlist model is trustworthy.** The locking tool, the SAT-attack oracle (Phase 4) and the wrong-key study (Phase 5) all simulate netlists in Python, so that model is checked against Yosys and Verilator.
+3. **The baseline metrics are recorded.** The unlocked numbers are the denominators for Phase 3's overhead table, and the inputs to placement rules 1–4.
+
+When Phase 3 adds LUTs, the only thing that changes is the netlist. The build, the regression, the proof and the simulator are already in place and already shown to work.
+
+### What was built
+| Item | What it does |
+|---|---|
+| `make regress.gate` (`build/gate.simv`, `output_gate/`, `make <prog>.gate`) | RTL CPU with `verilog/ctrl_id.sv`, `ctrl_com.sv` and `decoder.sv` **removed** and `synth/ctrl_id.vg` and `synth/ctrl_com.vg` compiled in. `GATE_BLOCKS` in the Makefile lists the swapped blocks. A VCS variant exists for CAEN but is untested here. |
+| `yosys/equiv.sh` + `make equiv-gate` | Formal proof, per block (`decoder`, `ctrl_id`, `ctrl_com`): a miter of RTL vs netlist, proven UNSAT with Yosys `sat`. Phase 3 reuses it with the key tied to the correct value. |
+| `tools/lutlock/netlist.py` | Yosys JSON → topologically sorted gate DAG. Bit-parallel numpy simulation, unit-delay levels, fanout, PI/PO bit order (LSB first, port order). `truth_table()` defines the project's LUT bit order `cfg[{c,b,a}]` with `a` as the first pin. |
+| `tools/lutlock/metrics.py` + `make block-metrics` | Gate mix, LUT candidates, PI/PO, depth, PO-cone sizes, `po_reach`, random-vector signal probability. Writes `results/block_metrics.{md,csv}`. |
+| `tools/lutlock/vcheck.py` | Runs the same random vectors through the Python model and Verilator on the `.vg`; every output must match. |
+| `tools/lutlock/tests/test_netlist.py` + `make pytest` | 23 tests: gate semantics and LUT bit order, decoder netlist vs baseline truth table (all 16 opcodes), cell count and depth vs the Yosys report, cone/reach consistency, Python vs Verilator, loop/constant/flop handling. |
+
+The walkthrough planned a separate `yosys/synth_block.ys`. It wasn't needed: `make synth/<block>.vg` with `yosys/synth.sh` already produces exactly that (flat, same gate set, `.vg` + `.json` + `.rep`).
+
+### Verification (exit gate: all must hold; clean build, macOS arm64)
+| Check | Command | Result |
+|---|---|---|
+| Gate-level control in the CPU | `make -j12 regress.gate` | **36/36** byte-identical (`.wb .fmem .cpi .ppln .out`) |
+| The gate build really uses the netlists | inspect `build/obj_gate` | 220 references to netlist-internal wires (`_NNN_`) in the compiled model, 0 in the RTL build. `GATE_FILES` contains no `ctrl_*`/`decoder` RTL. |
+| Formal RTL ≡ netlist | `make equiv-gate` | decoder, ctrl_id, ctrl_com: **proof succeeded** (miter UNSAT) |
+| Proof has teeth | one `&` → `\|` in a copy of `ctrl_com.vg` | `proof did fail`, exit 1 |
+| Python model ≡ Verilator | `python -m lutlock.vcheck` | 4096/4096 random vectors agree, all 3 blocks |
+| Python model ≡ Yosys | `make pytest` | cell counts and depths identical to `synth/*.rep`. **23/23 tests pass.** |
+| Earlier gates still hold | `regress`, `regress.hsyn`, `regress.syn`, `check-ctrl`, `test-decoder` | 36/36 ×3, PASS, 16/16 |
+
+### Baseline metrics (unlocked; `results/block_metrics.md`)
+| block | cells | LUT candidates (LUT3) | PI→PO bits | depth | PO cone min/median/max | candidates with `po_reach`=1 | candidates with p1 ≤ .1 or ≥ .9 (uniform) |
+|---|---|---|---|---|---|---|---|
+| decoder | 23 | 23 (0) | 4→12 | 6 | 2 / 3 / 14 | 8 | 6 |
+| ctrl_id | 109 | 107 (9) | 39→38 | 14 | 1 / 5 / 89 | 17 | 21 |
+| ctrl_com | 40 | 37 (0) | 33→16 (1 constant) | 10 | 0 / 6 / 25 | 10 | 0 |
+
+Gate mix: AND/ANDNOT/NAND/OR/ORNOT/NOR/XNOR/XOR/MUX, with 2–3 NOTs per block. In the whole CPU (7728 cells), the control logic is ~1.9 % of the gates.
+
+### Findings that shape Phase 3 (stated now, so they aren't discovered late)
+- **The blocks are small.** 107 + 37 candidates in total, so the walkthrough's "1–5 % of gates" means only about 1–7 LUTs. Rule 3 (no LUT next to a LUT) limits how many fit at all. The fixed-count grid {10, 20, 40} LUTs is plausible for `ctrl_id` but probably not for `ctrl_com`. Phase 3 must report how many LUTs each block can legally hold.
+- **Uniform random vectors say almost nothing about rule 2 for `ctrl_com`.** No candidate is skewed (p1 ≤ 0.1 or ≥ 0.9) under uniform inputs, but real workloads are very skewed (e.g. `addr_fault`, `is_illegal` and `is_halt` are almost never 1). This confirms the walkthrough's plan to compute p1 from workload traces (#17) for the CPU blocks.
+- **`ctrl_id` has one dominant cone** (`insts_dispatched` has 89 of the 109 gates in its cone and `valid[1]` has 85; every other output has ≤ 17). Rule 1 ("feeds as few outputs as possible") therefore picks mostly from the small decode cones, which are close to the 4-input decoder that is brute-forceable whatever the placement (walkthrough §2.2). This is the honest reason why processor-control SAT numbers will be modest. The whole-core scan-cut netlist (walkthrough §7) is the route to a processor-scale security result.
+- `ctrl_com` has one constant output bit (`commit_valid[2]` = 0). The tool must skip constant POs.
+
+### Deviations from the walkthrough
+- `vsim.gate`/`%.gout`/`output_g` are named `build/gate.simv`, `make <prog>.gate` and `output_gate/`, to match the existing `simv`/`hsyn`/`syn` naming. The target is `regress.gate`, as planned.
+- No separate `yosys/synth_block.ys` (see above).
+- The Phase 3 module list (`tools/lutlock/` #16) is partly started early: `netlist.py`, the metrics part of `metrics.py`, and `vcheck.py`. `place`/`emit`/`equiv`/`attack` remain for Phases 3–4.
 
 ---
 
@@ -137,7 +192,8 @@ Housekeeping: Make 3.81 ignores `.SHELLFLAGS`, so `pipefail` is only active with
 
 ---
 
-## Next: Phase 2 (gate-level drop-in)
-- Synthesize `ctrl_id` and `ctrl_com` (and `decoder`) on their own. This mostly works already (`make synth/ctrl_id.vg`).
-- Add a `vsim.gate`-style build that swaps those netlists into the RTL CPU, and require `regress.gate` 36/36.
-- Record each block's gate count by type, depth, #PI and #PO (the table above is the first cut). These are the overhead denominators for Phase 3.
+## Next: Phase 3 (LUT/key hardware + locking tool)
+- Verilog: `verilog/lut.sv` (`out = cfg[in]`, `cfg[{c,b,a}]`), `verilog/key_reg.sv` (shift register, resets to 0), plus the `key_shift_en`/`key_si` ports on `cpu` and the testbench `+KEY=` loader.
+- Workload traces (#17) for signal probability on the CPU blocks.
+- `tools/lutlock` `place.py` (rules 1–4 and a random strategy), `emit.py` (locked `.vg`, `key.hex`, `key_layout.svh`, `.bench`).
+- Exit gates: `regress.locked` 36/36 with the correct key, `equiv` of locked(correct key) vs the original netlist, plus unit tests for bit order and rule 3.

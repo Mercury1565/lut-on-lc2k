@@ -46,6 +46,10 @@ make walkthrough.verdi      # waveform (Verdi, or GTKWave on the VCD)
 make regress                # cycle-exact compare of all programs vs golden/
 make regress.syn regress.hsyn
 make lint                   # verilator -Wall
+make regress.gate           # RTL cpu with gate-level ctrl_id/ctrl_com netlists (output_gate/)
+make equiv-gate             # formal proof: each control-block netlist == its RTL
+make pytest                 # tools/lutlock tests (netlist model vs Yosys and Verilator)
+make block-metrics          # results/block_metrics.{md,csv}
 make check-ctrl             # opcodes may only be interpreted in verilog/decoder.sv
 make test-decoder           # exhaustive decoder truth-table check
 make clean | burn | nuke
@@ -57,7 +61,7 @@ for every program, produced with Verilator. It is committed. `make regress*` com
 byte-for-byte, so any change in architectural state *or* cycle timing is reported.
 `make golden` refuses to overwrite it unless `FORCE=1`. Only regenerate it from the `baseline` git tag.
 
-Current status: Phase 1 (control refactor) done. RTL, half-synthesized (hsyn) and fully synthesized (syn, Yosys) builds all pass 36/36 (33 course programs + 3 directed tests).
+Current status: Phases 1–2 done (control refactor; gate-level control blocks). RTL, half-synthesized (hsyn), fully synthesized (syn) and gate-level-control (gate) builds all pass 36/36 (33 course programs + 3 directed tests). Each control-block netlist is formally proven equal to its RTL.
 Golden files for new programs come only from the baseline RTL: `scripts/golden_from_ref.sh phase0 <prog...>`.
 
 ## Files
@@ -71,6 +75,9 @@ Golden files for new programs come only from the baseline RTL: `scripts/golden_f
 | `470synth.tcl` / `yosys/synth.sh` | DC / Yosys synthesis scripts (same `MODULE`/`SOURCES`/`CLOCK_PERIOD` env interface) |
 | `scripts/` | Toolchain installer, regression comparer, `golden_from_ref.sh`, Python requirements |
 | `tools/lc2k_asm.py` | Portable LC2K assembler (the course `.exe` is Linux-only) |
+| `tools/lutlock/` | LUT-Lock Python tooling: netlist model, metrics, Verilator cross-check (+ tests) |
+| `yosys/equiv.sh` | Formal RTL-vs-netlist equivalence (Yosys miter + SAT) |
+| `results/` | Generated tables (block metrics; later attack results) |
 | `env.sh` | Shell environment setup for either toolchain |
 
 ## Notes

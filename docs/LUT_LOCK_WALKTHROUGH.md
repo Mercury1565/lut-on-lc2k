@@ -186,11 +186,13 @@ The locked netlist must **never** be re-synthesized with the key as a constant. 
 4. If CAEN is available, cross-check 3 programs' `.wb/.fmem` against VCS. This proves Verilator gives the same results as the official simulator.
 
 ### Phase 1: Control refactor, no locking (exit: `make regress` bit-identical, including `.ppln` and `.cpi`)
+**Done 2026-11-09** (see `docs/PROGRESS.md`).
 5. Changes #6–#12. The refactor must be **cycle-exact**: same CPI and identical `.ppln`.
 6. **Lint gate:** `grep -nE 'LC2K_(ADD|NOR|LW|SW|BEQ|JALR|HALT|NOOP|ADDI|NAND)' verilog/*.sv` must match only `decoder.sv` (plus the debug-only opcode passthrough). Make it a `make check-ctrl` target.
 7. Add the 2 directed tests (#19). Regenerate their golden outputs from the **baseline tag** (`git worktree` on `baseline`), not from the refactored design.
 
 ### Phase 2: Gate-level drop-in (exit: `make regress.gate` bit-identical)
+**Done 2026-11-09** (see `docs/PROGRESS.md`). The build is `build/gate.simv`. `yosys/synth.sh` replaced `synth_block.ys`. Formal `make equiv-gate` was added.
 8. `yosys/synth_block.ys` for `ctrl_id` and `ctrl_com`. The `vsim.gate` build swaps in the netlists.
 9. Record baseline metrics for each block: gate count by type, logic depth, #PI, #PO. These become the overhead denominators.
 

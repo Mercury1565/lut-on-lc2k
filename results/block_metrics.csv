@@ -1,0 +1,4 @@
+block,cells,candidates,lut3_candidates,pi_bits,po_bits,const_po_bits,depth,cone_min,cone_median,cone_max,po_reach_1,skewed_p1_0.4,AND,ANDNOT,MUX,NAND,NOR,NOT,OR,ORNOT,XNOR,XOR
+decoder,23,23,0,4,12,0,6,2,3,14,8,6,6,4,0,3,3,0,4,3,0,0
+ctrl_id,109,107,9,39,38,0,14,1,5,89,17,21,27,20,9,15,2,2,13,13,8,0
+ctrl_com,40,37,0,33,16,1,10,0,6,25,10,0,12,1,0,16,1,3,5,1,0,1

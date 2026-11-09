@@ -21,16 +21,16 @@ For a processor, the targets are the **instruction decoder, ALU control, and bra
 5. Trojan study: Trojans on the unlocked CPU, and what an attacker holding only the locked netlist can and cannot do.
 
 ## Current status (as of 2026-11-09)
-- **Phase 0 (environment + baseline) DONE. Phase 1 (control refactor) DONE** on branch `phase1-ctrl-refactor` (not yet merged to `main`). **Next: Phase 2** (gate-level drop-in of `ctrl_id`/`ctrl_com`). Follow **`docs/LUT_LOCK_WALKTHROUGH.md`** phase by phase.
+- **Phases 0, 1, 2 DONE.** Phase 1 (control refactor) is on branch `phase1-ctrl-refactor`, and Phase 2 (gate-level drop-in) on `phase2-gate-dropin`, stacked on it. Neither is merged to `main` yet. **Next: Phase 3** (LUT/key hardware + locking tool). Follow **`docs/LUT_LOCK_WALKTHROUGH.md`** phase by phase.
 - **Progress log: `docs/PROGRESS.md`.** Update it at the end of every phase: goal, how it serves the PDF, changes, verification commands and results, metrics, deviations, next step.
 - Tags: `baseline` = 1f02519 (pristine starter), `phase0` = c138b26 (same RTL plus the working flow). Golden outputs only ever come from the `phase0` RTL, via `scripts/golden_from_ref.sh phase0 <prog...>`.
-- `golden/` has 36 programs: 33 course programs plus the directed tests `illegal_op`, `trojan_trigger` and `ctrl_coverage`. RTL, hsyn and syn all pass `make regress*` 36/36, cycle-exact.
+- `golden/` has 36 programs: 33 course programs plus the directed tests `illegal_op`, `trojan_trigger` and `ctrl_coverage`. RTL, hsyn, syn and gate (RTL cpu + gate-level ctrl_id/ctrl_com) all pass `make regress*` 36/36, cycle-exact. `make equiv-gate` formally proves each block netlist equals its RTL.
 - RTL: all opcode interpretation is in `verilog/decoder.sv`. `ctrl_id.sv` (ID decode/issue) and `ctrl_com.sv` (commit/branch/memory control) are purely combinational and are the lock targets. `ID_PACKET` carries `CTRL [1:0] ctrl`; `opcode` is kept only for debug and `.ppln`. `alu.sv` takes `ALU_OP` (`ALU_ADD` must stay 0, see the reset note in PROGRESS.md).
 - The flow runs on **macOS arm64** (the main machine) as well as Linux. On the Mac, the unmodified RTL reproduced the Linux golden byte-for-byte.
 
 ## Key facts to keep in mind
 - Opcodes may only be interpreted in `decoder.sv`. `make check-ctrl` enforces this; `make test-decoder` checks the decoder truth table against the baseline lists.
-- Every design change must keep `make regress`, `regress.hsyn` and `regress.syn` at 36/36 against `golden/` (`.wb .fmem .cpi .ppln .out` byte-identical).
+- Every design change must keep `make regress`, `regress.hsyn`, `regress.syn` and `regress.gate` at 36/36 against `golden/` (`.wb .fmem .cpi .ppln .out` byte-identical).
 - `next_pc` is `'x` when there is no redirect (as in the baseline). Treat it as don't-care in formal checks.
 - Security caveats to report honestly, not hide:
   - A 4-input decoder is brute-forceable whatever the placement.
@@ -45,7 +45,7 @@ For a processor, the targets are the **instruction decoder, ALU control, and bra
 - Assembler: `ASM` = `programs/assembler-lc2k.exe` on Linux x86-64, otherwise `python3 tools/lc2k_asm.py` (a port that reproduces golden byte-for-byte).
 - macOS quirks handled: GNU Make 3.81 (no `$(file <)`, ignores `.SHELLFLAGS`, runs simple recipes without the exported PATH), bash 3.2, Yosys without Tcl.
 - The Makefile puts OSS on PATH and unexports the stale `VERILATOR_ROOT` itself. `source env.sh` is only needed for interactive shell use (it also activates the venv).
-- Key commands: `make <prog>.out|.syn|.hsyn`, `make -j12 regress|regress.syn|regress.hsyn`, `make <prog>.verdi` (GTKWave fallback), `make lint`, `make synth/<module>.vg` (e.g. `ctrl_id`, `ctrl_com`, `decoder`), `make check-ctrl`, `make test-decoder`.
+- Key commands: `make <prog>.out|.syn|.hsyn`, `make -j12 regress|regress.syn|regress.hsyn`, `make <prog>.verdi` (GTKWave fallback), `make lint`, `make synth/<module>.vg` (e.g. `ctrl_id`, `ctrl_com`, `decoder`), `make check-ctrl`, `make test-decoder`, `make regress.gate` / `<prog>.gate`, `make equiv-gate`, `make pytest`, `make block-metrics` (→ `results/block_metrics.{md,csv}`).
 - Yosys flow: `yosys/synth.sh` (same env interface as `470synth.tcl`; it replaced `synth.tcl` because macOS Yosys has no Tcl). Gate set AND/NAND/OR/NOR/XOR/XNOR/ANDNOT/ORNOT/MUX. Writes `synth/<m>.vg` (plain Verilog, no cell lib needed), `synth/<m>.json` (input for the lutlock tool), and `synth/<m>.rep` (stat + unit-delay depth). Baseline cpu: 7546 cells / depth 85 on Linux, 7588 / 85 on macOS. Phase 1 cpu: 7728 / 82 (macOS). Blocks: decoder 23 cells / depth 6, ctrl_id 109 / 14, ctrl_com 40 / 10.
 - Verilator builds use `test/pipeline_print_dpi.cpp`, which wraps `pipeline_print.c` in extern "C". VCS still uses the `.c` file directly.
 - `470synth.tcl` bugs are fixed (continuation; `reset_name`/`ddc_file`/`svsim_file` defined). It is untested since there is no DC here.
@@ -55,3 +55,5 @@ For a processor, the targets are the **instruction decoder, ALU control, and bra
 - `test/ISA.svh` and `test/mem.svh` are course headers. Avoid modifying them.
 - Adding the key-load ports (`key_shift_en`, `key_si`) to `cpu` is an intentional, documented change to the frozen interface.
 - New tooling goes in `tools/lutlock/` (Python), `yosys/` (scripts), `benchmarks/iscas85/`, and `results/`.
+- `tools/lutlock` (run with `PYTHONPATH=tools .venv/bin/python -m lutlock.<mod>`): `netlist.py` (Yosys JSON → DAG, bit-parallel sim, `truth_table()` = LUT bit order), `metrics.py`, `vcheck.py` (Python sim vs Verilator). PI/PO vectors are LSB-first in port order. Tests are in `tools/lutlock/tests/`.
+- Phase 3 facts from the metrics: the blocks are small (ctrl_id 107, ctrl_com 37 LUT candidates); uniform-random p1 is useless for ctrl_com (use workload traces); `ctrl_com.commit_valid[2]` is a constant PO.

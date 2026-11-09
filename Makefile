@@ -23,6 +23,7 @@
 # ---- Program Execution ---- #
 # make <program>.out		<- run a program on simv; outputs in output/<program>.{out,fmem,cpi,wb,ppln,vcd}
 # make <program>.hsyn		<- run a program on hsyn.simv (outputs in output_hsyn/)
+# make <program>.gate		<- run a program on gate.simv: RTL cpu + gate-level ctrl_id/ctrl_com (output_gate/)
 # make <program>.syn		<- run a program on syn.simv (outputs in output_syn/)
 # make simulate_all			<- run make <program>.out for all programs.
 # make simulate_all.hsyn	<- run make <program>.hsyn for all programs.
@@ -138,6 +139,13 @@ COMMON = $(filter-out verilog/cpu.sv $(STAGES), $(SOURCES))
 SYNTH_FILES = $(CPU_SYN)
 SYNTH_STAGES = $(STAGES:verilog/%.sv=synth/%.vg)
 
+# Gate-level drop-in (LUT-Lock Phase 2): the RTL cpu with only the control blocks
+# replaced by their synthesized netlists. decoder.sv is flattened into ctrl_id.
+# This proves the synthesis step itself is correct before Phase 3 locks these netlists.
+GATE_BLOCKS = ctrl_id ctrl_com
+GATE_RTL    = $(GATE_BLOCKS:%=verilog/%.sv) verilog/decoder.sv
+GATE_FILES  = $(filter-out $(GATE_RTL), $(SOURCES)) $(GATE_BLOCKS:%=synth/%.vg)
+
 # DC netlists need the structural cell library; Yosys netlists are plain Verilog
 SYN_LIB = $(if $(filter dc,$(SYNTH)),$(LIB),)
 
@@ -210,6 +218,13 @@ build/hsyn.simv: cpu.clock $(TESTBENCH) $(CPU) $(SYNTH_STAGES) $(HEADERS) | buil
 	-rm -r csrc vc_hdrs.h
 	@$(call PRINT_COLOR, 2, finished compiling $@)
 
+# the gate executable runs the RTL cpu with gate-level ctrl_id/ctrl_com (LUT-Lock Phase 2)
+build/gate.simv: cpu.clock $(TESTBENCH) $(GATE_FILES) $(HEADERS) | build
+	@$(call PRINT_COLOR, 3, compiling the gate-level control executable $@ with VCS)
+	$(VCS) $(VCS_SYN_BAD_WARN) $(filter-out $< $(HEADERS), $^) $(SYN_LIB) +define+CLOCK_PERIOD="$(CLOCK_PERIOD)" -o $@
+	-rm -r csrc vc_hdrs.h
+	@$(call PRINT_COLOR, 2, finished compiling $@)
+
 # the synthesis executable runs your testbench on the synthesized versions of your cpu module
 build/syn.simv: cpu.clock $(TESTBENCH) $(SYNTH_FILES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the synthesis executable $@ with VCS)
@@ -230,6 +245,12 @@ build/hsyn.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(CPU) $(SYNTH_ST
 	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) --Mdir build/obj_hsyn -o ../hsyn.simv \
 	    $(VTESTBENCH) $(CPU) $(SYNTH_STAGES) > build/hsyn.simv.log 2>&1 || { cat build/hsyn.simv.log; exit 1; }
 	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/hsyn.simv.log)
+
+build/gate.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(GATE_FILES) $(HEADERS) | build
+	@$(call PRINT_COLOR, 3, compiling the gate-level control executable $@ with Verilator)
+	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) --Mdir build/obj_gate -o ../gate.simv \
+	    $(VTESTBENCH) $(GATE_FILES) > build/gate.simv.log 2>&1 || { cat build/gate.simv.log; exit 1; }
+	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/gate.simv.log)
 
 build/syn.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(SYNTH_FILES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the synthesis executable $@ with Verilator)
@@ -272,6 +293,27 @@ test-decoder: build/decoder_tb
 	@build/decoder_tb > build/decoder_tb.out; grep "@@@" build/decoder_tb.out
 	@grep -q "decoder_tb PASSED" build/decoder_tb.out
 .PHONY: check-ctrl test-decoder
+
+########################################
+# ---- LUT-Lock Phase 2 checks ---- #
+########################################
+
+# Formal proof (Yosys SAT on a miter) that each synthesized control block equals its RTL
+EQUIV_BLOCKS = decoder $(GATE_BLOCKS)
+equiv-gate: $(EQUIV_BLOCKS:%=synth/%.vg)
+	@for m in $(EQUIV_BLOCKS); do \
+	    (cd synth && MODULE=$$m SOURCES="verilog/$$m.sv verilog/decoder.sv" YOSYS=$(YOSYS) ../yosys/equiv.sh) \
+	        || { echo "equiv-gate: FAIL for $$m (see synth/$$m-equiv.out)"; exit 1; }; \
+	done
+
+# Python tooling (tools/lutlock): netlist metrics and tests
+PY = $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
+block-metrics: $(EQUIV_BLOCKS:%=synth/%.vg) | results
+	PATH="$(PATH)" PYTHONPATH=tools $(PY) -m lutlock.metrics $(EQUIV_BLOCKS:%=synth/%.json) \
+	    --md results/block_metrics.md --csv results/block_metrics.csv
+pytest: $(EQUIV_BLOCKS:%=synth/%.vg)
+	PATH="$(PATH)" PYTHONPATH=tools $(PY) -m pytest -q tools/lutlock/tests
+.PHONY: equiv-gate block-metrics pytest
 
 ########################################
 # ---- Program Memory Compilation ---- #
@@ -319,14 +361,19 @@ output_syn/%.out: programs/build/%.mem build/syn.simv | output_syn
 	cd build && ./syn.simv $(SIM_RUN_FLAGS) +MEMORY=../$< +OUTPUT=../output_syn/$* > ../output_syn/$*.log
 	@$(call PRINT_COLOR, 2, finished running syn.simv on $<, output is in output_syn/$*.{out cpi wb fmem ppln})
 
+output_gate/%.out: programs/build/%.mem build/gate.simv | output_gate
+	cd build && ./gate.simv $(SIM_RUN_FLAGS) +MEMORY=../$< +OUTPUT=../output_gate/$* > ../output_gate/$*.log
+	@$(call PRINT_COLOR, 2, finished running gate.simv on $<, output is in output_gate/$*.{out cpi wb fmem ppln})
+
 # Allow us to type 'make <my_program>.out' instead of 'make output/<my_program>.out'
 ./%.out: output/%.out ;
 ./%.hsyn: output_hsyn/%.out ;
 ./%.syn: output_syn/%.out ;
+./%.gate: output_gate/%.out ;
 
-.PHONY: ./%.out ./%.hsyn ./%.syn
+.PHONY: ./%.out ./%.hsyn ./%.syn ./%.gate
 
-.PRECIOUS: programs/build/%.mem output/%.out output_hsyn/%.out output_syn/%.out
+.PRECIOUS: programs/build/%.mem output/%.out output_hsyn/%.out output_syn/%.out output_gate/%.out
 
 # Declare that creating a %.out file also creates both %.cpi, %.wb, and %.ppln files
 %.cpi %.wb %.fmem %.ppln: %.out ;
@@ -335,7 +382,8 @@ output_syn/%.out: programs/build/%.mem build/syn.simv | output_syn
 simulate_all: build/simv assemble_all $(PROGRAMS:programs/%=output/%.out)
 simulate_all.hsyn: build/hsyn.simv assemble_all $(PROGRAMS:programs/%=output_hsyn/%.out)
 simulate_all.syn: build/syn.simv assemble_all $(PROGRAMS:programs/%=output_syn/%.out)
-.PHONY: simulate_all simulate_all.hsyn simulate_all.syn
+simulate_all.gate: build/gate.simv assemble_all $(PROGRAMS:programs/%=output_gate/%.out)
+.PHONY: simulate_all simulate_all.hsyn simulate_all.syn simulate_all.gate
 
 ########################
 # ---- Regression ---- #
@@ -360,7 +408,9 @@ regress.hsyn: simulate_all.hsyn
 	scripts/regress.sh output_hsyn
 regress.syn: simulate_all.syn
 	scripts/regress.sh output_syn
-.PHONY: golden regress regress.hsyn regress.syn
+regress.gate: simulate_all.gate
+	scripts/regress.sh output_gate
+.PHONY: golden regress regress.hsyn regress.syn regress.gate
 
 ########################
 # ---- Waveforms ---- #
@@ -418,7 +468,7 @@ endif
 
 # Targets that need these directories should add them after a pipe.
 # ex: "target: dep1 dep2 ... | build"
-build synth output output_hsyn output_syn programs/build:
+build synth output output_hsyn output_syn output_gate results programs/build:
 	mkdir -p $@
 
 #####################
@@ -431,7 +481,7 @@ build synth output output_hsyn output_syn programs/build:
 
 clean:
 	@$(call PRINT_COLOR, 2, removing per-run output files)
-	-rm -rf output output_hsyn output_syn *.vcd
+	-rm -rf output output_hsyn output_syn output_gate *.vcd
 
 burn: clean
 	@$(call PRINT_COLOR, 3, removing compiled executable files)
