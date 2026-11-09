@@ -106,17 +106,35 @@ def adjacent_pairs(nl: Netlist, chosen: set) -> int:
     return sum(len(lut_drivers(nl, g) & chosen) for g in nl.gates if g.name in chosen)
 
 
-def _legal(nl, g, chosen, fanout, budget) -> bool:
+def _legal(nl, g, chosen, fanout, budget, tim=None) -> bool:
+    """tim: (arrival, required) for the current `chosen` (recomputed if None)."""
     if g.name in chosen or not is_candidate(g):
         return False
     # rule 3: no LUT next to a LUT; an inverter in between does not count as separation
     if lut_drivers(nl, g) & chosen or lut_loads(nl, g, fanout) & chosen:
         return False
     # rule 4: would the depth stay within budget?
-    arr, cost, _ = timing(nl, chosen)
-    req = required(nl, cost, budget)
+    if tim is None:
+        arr, cost, _ = timing(nl, chosen)
+        tim = (arr, required(nl, cost, budget))
+    arr, req = tim
     extra = LUT_COST[lut_size(g.type)] - 1
     return arr[g.out] + extra <= req.get(g.out, budget)
+
+
+STRATEGIES = ("lutlock", "lutlock_fill", "lutlock_wide")
+
+
+def pi_support(nl: Netlist) -> list[set]:
+    """For each PO bit, the set of PI bits in its transitive fan-in."""
+    sup = {b: frozenset([b]) for b in nl.pi_bits}
+    for g in nl.gates:
+        s = frozenset()
+        for i in g.ins:
+            if i in sup:
+                s |= sup[i]
+        sup[g.out] = s
+    return [set(sup.get(b, ())) for b in nl.po_bits]
 
 
 def place(nl: Netlist, n: int, strategy: str = "lutlock", seed: int = 0, p1: dict | None = None,
@@ -131,32 +149,59 @@ def place(nl: Netlist, n: int, strategy: str = "lutlock", seed: int = 0, p1: dic
         cs = set(chosen)
         return Placement("random", chosen, depth0, timing(nl, cs)[2], budget, adjacent_pairs(nl, cs))
 
-    if strategy != "lutlock":
+    if strategy not in STRATEGIES:
         raise ValueError(f"unknown strategy {strategy}")
     p1 = p1 or {}
     cones = po_cones(nl)
     reach = po_reach(nl, cones)
     fanout = nl.fanout()
     by_name = {g.name: g for g in nl.gates}
-    order = sorted((i for i, c in enumerate(cones) if c), key=lambda i: (len(cones[i]), i))
+    live = [i for i, c in enumerate(cones) if c]
+    if strategy == "lutlock_wide":
+        sup = pi_support(nl)
+        order = sorted(live, key=lambda i: (-len(sup[i]), len(cones[i]), i))
+    else:
+        order = sorted(live, key=lambda i: (len(cones[i]), i))
 
     def score(name):
         return (reach[name], -abs(p1.get(name, 0.5) - 0.5), name)
 
     chosen, cs = [], set()
-    progress = True
-    while len(chosen) < n and progress:
-        progress = False
+
+    def tim():
+        arr, cost, _ = timing(nl, cs)
+        return arr, required(nl, cost, budget)
+
+    t = tim()
+    if strategy == "lutlock":
+        # round-robin: one LUT per output cone per round (spreads LUTs over the outputs)
+        progress = True
+        while len(chosen) < n and progress:
+            progress = False
+            for i in order:
+                if len(chosen) >= n:
+                    break
+                for name in sorted(cones[i], key=score):
+                    if _legal(nl, by_name[name], cs, fanout, budget, t):
+                        chosen.append(name)
+                        cs.add(name)
+                        t = tim()
+                        progress = True
+                        break
+    else:
+        # fill: concentrate LUTs in one output cone (PDF Fig. 5, "the logic feeding only
+        # O1"), taking every legal gate there before moving on to the next output
         for i in order:
-            if len(chosen) >= n:
-                break
             for name in sorted(cones[i], key=score):
-                if _legal(nl, by_name[name], cs, fanout, budget):
+                if len(chosen) >= n:
+                    break
+                if _legal(nl, by_name[name], cs, fanout, budget, t):
                     chosen.append(name)
                     cs.add(name)
-                    progress = True
-                    break
-    return Placement("lutlock", chosen, depth0, timing(nl, cs)[2], budget, adjacent_pairs(nl, cs))
+                    t = tim()
+            if len(chosen) >= n:
+                break
+    return Placement(strategy, chosen, depth0, timing(nl, cs)[2], budget, adjacent_pairs(nl, cs))
 
 
 def capacity(nl: Netlist, p1: dict | None = None, depth_budget: int | None = None) -> int:

@@ -280,16 +280,18 @@ def read_bench(path_or_text: str, top: str = "bench") -> Netlist:
         base = {"NAND": "AND", "NOR": "OR", "XNOR": "XOR"}.get(op, op)
         if base not in two:
             raise ValueError(f"unsupported bench gate {op}")
+        if len(a) == 1:   # 1-input AND/OR = buffer, NAND/NOR = inverter
+            gates.append(Gate(f"g{next(gid)}", "$_BUF_" if base == op else "$_NOT_", a, sid(y)))
+            continue
+        # n-input gate -> chain of 2-input gates; the last stage carries the inversion
+        # (NAND/NOR/XNOR stay one native 2-input gate, so c6288 keeps its 2416 gates)
         acc = a[0]
         for k, b in enumerate(a[1:]):
             last = k == len(a) - 2
-            out = sid(y) if last and base == op else next(nxt)
-            gates.append(Gate(f"g{next(gid)}", two[base], [acc, b], out))
+            t = f"$_{op}_" if last else two[base]
+            out = sid(y) if last else next(nxt)
+            gates.append(Gate(f"g{next(gid)}", t, [acc, b], out))
             acc = out
-        if base != op:
-            gates.append(Gate(f"g{next(gid)}", "$_NOT_", [acc], sid(y)))
-        elif len(a) == 1:
-            gates.append(Gate(f"g{next(gid)}", "$_BUF_", [acc], sid(y)))
     keys = sorted((x for x in inputs if x.startswith("keyinput")), key=lambda x: int(x[8:]))
     ports = [Port(x, "input", [ids[x]]) for x in inputs if not x.startswith("keyinput")]
     if keys:

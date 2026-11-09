@@ -161,7 +161,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--block", action="append", required=True, help="NAME=N (reads --synth/NAME.json)")
     ap.add_argument("--synth", default="synth")
-    ap.add_argument("--strategy", default="lutlock", choices=["lutlock", "random"])
+    ap.add_argument("--strategy", default="lutlock", choices=["lutlock", "lutlock_fill", "lutlock_wide", "random"])
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--traces", help="trace directory (output_trace); omit for uniform-random p1")
     ap.add_argument("--depth-budget", type=int, help="max unit-delay depth (default: unchanged)")
