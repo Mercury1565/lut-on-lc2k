@@ -16,6 +16,35 @@
  * Modify these or define new ones in this file at your own discretion.
 */
 
+// ---- Control bundle (LUT-Lock Phase 1) ----
+// All opcode interpretation happens in decoder.sv, which turns an LC2K opcode into
+// this bundle. The rest of the pipeline uses only these bits, never the opcode.
+// That keeps the lock targets (decoder / ctrl_id / ctrl_com) small and purely
+// combinational.
+
+// ALU operation select. ALU_ADD must stay 0: after reset id2ex_pipe is all zeros,
+// i.e. opcode ADD with ctrl '0, and both must select the same ALU function.
+typedef enum logic [1:0] {
+    ALU_ADD    = 2'd0,  // valA + valB             (add)
+    ALU_NOR    = 2'd1,  // ~(valA | valB)          (nor)
+    ALU_NAND   = 2'd2,  // ~(valA & valB)          (nand)
+    ALU_ADDOFF = 2'd3   // valA + sext(offset)     (lw, sw, addi; others don't care)
+} ALU_OP;
+
+typedef struct packed {
+    logic  reads_regA;   // regA is a source       (add nor lw sw beq jalr addi nand)
+    logic  reads_regB;   // regB is a source       (add nor sw beq nand)
+    logic  writes_reg;   // writes a register      (add nor lw jalr addi nand)
+    logic  dest_is_regB; // destination is regB    (lw jalr addi), else arg2.r.destReg
+    logic  is_load;      // lw
+    logic  is_store;     // sw
+    logic  is_beq;       // beq
+    logic  is_jalr;      // jalr
+    logic  is_halt;      // halt
+    logic  is_illegal;   // opcode not in the ISA (> nand)
+    ALU_OP alu_op;
+} CTRL;
+
 // IF Packet: Data exchanged from IF to the next stage
 typedef struct packed {
     logic valid;
@@ -28,7 +57,8 @@ typedef struct packed {
 typedef struct packed {
     logic       [1:0] valid;
     logic       [1:0] pred_taken;
-    LC2K_OPCODE [1:0] opcode;
+    LC2K_OPCODE [1:0] opcode;  // debug only (dbg_ex_opcd / .ppln); logic uses ctrl
+    CTRL        [1:0] ctrl;
     ADDR        [1:0] pc;
     REG_IDX     [1:0] regA;
     REG_IDX     [1:0] regB;

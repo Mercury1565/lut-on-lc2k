@@ -225,7 +225,7 @@ The locked netlist must **never** be re-synthesized with the key as a constant. 
 
 ## 6. How it is demonstrated
 
-### 6.1 Correctness ladder (each rung bit-identical to `golden/` on all 35 programs: `.wb`, `.fmem`, `.cpi`, `.ppln`)
+### 6.1 Correctness ladder (each rung bit-identical to `golden/` on all 36 programs (33 + `illegal_op`, `trojan_trigger`, `ctrl_coverage`): `.wb`, `.fmem`, `.cpi`, `.ppln`)
 `baseline RTL` → `refactored RTL` → `gate-level ctrl blocks` → `locked + correct key`.
 
 Because the comparison is cycle-exact, any accidental behaviour change shows up. Locking adds no cycles, only combinational delay.
@@ -257,7 +257,7 @@ Per block, before and after: cell count (with LUT2 ≈ 3 MUX2-equivalents and LU
 
 ### 6.7 One-command demo
 `make demo` runs:
-- the regression with the correct key (PASS 35/35),
+- the regression with the correct key (PASS 36/36),
 - no key (FAIL),
 - 3 random keys (FAIL plus the failure class),
 - the formal check (UNSAT),
@@ -275,9 +275,10 @@ It prints a summary table. The full grid is `make attack` (hours).
 ---
 
 ## 8. Risks and gotchas checklist
-- [ ] Golden outputs generated **before** any edit, from the tagged baseline.
-- [ ] Refactor is cycle-exact (`.ppln` diff empty), not just architecturally equal.
-- [ ] No opcode compare outside `decoder` (`make check-ctrl`).
+(Ticked items are done; the evidence is in `docs/PROGRESS.md`.)
+- [x] Golden outputs generated **before** any edit, from the tagged baseline.
+- [x] Refactor is cycle-exact (`.ppln` diff empty), not just architecturally equal.
+- [x] No opcode compare outside `decoder` (`make check-ctrl`).
 - [ ] LUT bit order identical across Verilog, numpy and `.bench` (unit test).
 - [ ] Locked netlist is never synthesized with a constant key.
 - [ ] `key_reg` resets to 0, never to the key.

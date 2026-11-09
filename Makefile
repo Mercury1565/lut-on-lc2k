@@ -162,7 +162,7 @@ synth/%.vg: verilog/%.sv $(COMMON) $(HEADERS) 470synth.tcl cpu.clock | synth
 	@$(call PRINT_COLOR, 3, synthesizing the $* module with DC. This might take a while...)
 	export CLOCK_PERIOD="$(CLOCK_PERIOD)" && \
 	cd synth && \
-	MODULE=$* SOURCES="$< $(COMMON)" \
+	MODULE=$* SOURCES="$< $(filter-out $<,$(COMMON))" \
 	dc_shell-t -f ../470synth.tcl | tee $*-synth.out
 	@$(call PRINT_COLOR, 2, finished synthesizing $@)
 
@@ -177,7 +177,7 @@ $(CPU_SYN): $(SOURCES) $(HEADERS) yosys/synth.sh cpu.clock | synth
 
 synth/%.vg: verilog/%.sv $(COMMON) $(HEADERS) yosys/synth.sh cpu.clock | synth
 	@$(call PRINT_COLOR, 3, synthesizing the $* module with Yosys)
-	cd synth && CLOCK_PERIOD="$(CLOCK_PERIOD)" MODULE=$* SOURCES="$< $(COMMON)" \
+	cd synth && CLOCK_PERIOD="$(CLOCK_PERIOD)" MODULE=$* SOURCES="$< $(filter-out $<,$(COMMON))" \
 	YOSYS=$(YOSYS) ../yosys/synth.sh
 	@$(call PRINT_COLOR, 2, finished synthesizing $@)
 
@@ -246,9 +246,32 @@ simv:	build/simv ;
 
 # full -Wall lint of the RTL (the simulation build hides lint/style warnings)
 lint:
-	verilator --lint-only -Wall --timescale 1ns/100ps +incdir+verilog +incdir+test \
+	PATH="$(PATH)" verilator --lint-only -Wall --timescale 1ns/100ps +incdir+verilog +incdir+test \
 	    -DCLOCK_PERIOD=$(CLOCK_PERIOD) --top-module cpu $(SOURCES)
 .PHONY: lint
+
+########################################
+# ---- LUT-Lock Phase 1 checks ---- #
+########################################
+
+# Opcode containment: only decoder.sv may interpret LC2K opcodes. Everything else
+# uses CTRL bits, so the lock targets (decoder/ctrl_id/ctrl_com) hold all control.
+CTRL_OPCODE_RE = LC2K_(ADD|NOR|LW|SW|BEQ|JALR|HALT|NOOP|ADDI|NAND)\b
+check-ctrl:
+	@hits="$$(grep -nE '$(CTRL_OPCODE_RE)' $(filter-out verilog/decoder.sv,$(SOURCES)) || true)"; \
+	if [ -n "$$hits" ]; then echo "$$hits"; echo "check-ctrl: FAIL (opcode compare outside decoder.sv)"; exit 1; \
+	else echo "check-ctrl: PASS (opcodes interpreted only in verilog/decoder.sv)"; fi
+
+# Exhaustive decoder truth-table check against the baseline per-opcode lists
+build/decoder_tb: test/decoder_tb.sv verilog/decoder.sv $(HEADERS) | build
+	verilator --binary -Wno-fatal -Wno-lint -Wno-style --timescale 1ns/100ps \
+	    +incdir+verilog +incdir+test --top-module decoder_tb --Mdir build/obj_decoder_tb \
+	    -o ../decoder_tb test/decoder_tb.sv verilog/decoder.sv > build/decoder_tb.log 2>&1 \
+	    || { cat build/decoder_tb.log; exit 1; }
+test-decoder: build/decoder_tb
+	@build/decoder_tb > build/decoder_tb.out; grep "@@@" build/decoder_tb.out
+	@grep -q "decoder_tb PASSED" build/decoder_tb.out
+.PHONY: check-ctrl test-decoder
 
 ########################################
 # ---- Program Memory Compilation ---- #
