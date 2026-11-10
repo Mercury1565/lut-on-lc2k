@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 536" width="920" height="536" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">
+<style>svg{--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9}.s0{color:#2a78d6}.s1{color:#eb6834}.s2{color:#1baf7a}.s3{color:#eda100}@media (prefers-color-scheme:dark){svg{--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a}.s0{color:#3987e5}.s1{color:#d95926}.s2{color:#199e70}.s3{color:#c98500}}.t{fill:var(--ink)}.t2{fill:var(--ink2)}.m{fill:var(--muted)}.g{stroke:var(--grid);stroke-width:1}.ax{stroke:var(--muted);stroke-width:1}</style>
+<rect width="920" height="536" fill="var(--surface)"/>
+<text x="12" y="22" class="t" font-size="15" font-weight="600">SAT-attack time to a proven-equivalent key</text>
+<text x="12" y="40" class="t2">Median wall-clock s, log scale (random: median of seeds). Hollow marker on the dashed line = not broken within the 10800 s cap. Source: results/attack.csv</text>
+<g class="s0"><circle cx="17.0" cy="56.0" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g><text x="26" y="60" class="t2">lutlock_wide</text>
+<g class="s1"><rect x="127.0" y="52.0" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g><text x="140" y="60" class="t2">random</text>
+<g class="s2"><path d="M203.0,51.0 L208.0,60.0 L198.0,60.0 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g><text x="212" y="60" class="t2">lutlock</text>
+<g class="s3"><path d="M282.0,51.0 L287.0,56.0 L282.0,61.0 L277.0,56.0 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g><text x="291" y="60" class="t2">lutlock_fill</text>
+<text x="66" y="88" class="t" font-weight="600">c6288<tspan class="t2" font-weight="400"> · 2416 gates</tspan></text>
+<line x1="66" x2="226" y1="260.0" y2="260.0" class="g"/><text x="60" y="264.0" text-anchor="end" class="m">10 ms</text>
+<line x1="66" x2="226" y1="234.1" y2="234.1" class="g"/><text x="60" y="238.1" text-anchor="end" class="m">0.1 s</text>
+<line x1="66" x2="226" y1="208.3" y2="208.3" class="g"/><text x="60" y="212.3" text-anchor="end" class="m">1 s</text>
+<line x1="66" x2="226" y1="182.4" y2="182.4" class="g"/><text x="60" y="186.4" text-anchor="end" class="m">10 s</text>
+<line x1="66" x2="226" y1="156.6" y2="156.6" class="g"/><text x="60" y="160.6" text-anchor="end" class="m">100 s</text>
+<line x1="66" x2="226" y1="130.7" y2="130.7" class="g"/><text x="60" y="134.7" text-anchor="end" class="m">1000 s</text>
+<line x1="66" x2="226" y1="104.9" y2="104.9" class="g"/><text x="60" y="108.9" text-anchor="end" class="m">10000 s</text>
+<line x1="66" x2="226" y1="104.0" y2="104.0" class="ax" stroke-dasharray="4 3"/><text x="70" y="99.0" class="m">3 h cap</text><line x1="66" x2="226" y1="260" y2="260" class="ax"/>
+<text x="66.0" y="275" text-anchor="middle" class="m">24</text>
+<text x="106.0" y="275" text-anchor="middle" class="m">48</text>
+<text x="146.0" y="275" text-anchor="middle" class="m">72</text>
+<text x="226.0" y="275" text-anchor="middle" class="m">120</text>
+<text x="146.0" y="291" text-anchor="middle" class="m">LUTs</text>
+<g class="s3"><path d="M66.0,210.2 L106.0,203.2 L146.0,182.6 L226.0,106.0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>c6288 · lutlock_fill · 24 LUTs: 0.847 s</title><path d="M66.0,205.2 L71.0,210.2 L66.0,215.2 L61.0,210.2 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock_fill · 48 LUTs: 1.57 s</title><path d="M106.0,198.2 L111.0,203.2 L106.0,208.2 L101.0,203.2 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock_fill · 72 LUTs: 9.81 s</title><path d="M146.0,177.6 L151.0,182.6 L146.0,187.6 L141.0,182.6 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock_fill · 120 LUTs: 9.06e+03 s</title><path d="M226.0,101.0 L231.0,106.0 L226.0,111.0 L221.0,106.0 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s2"><path d="M66.0,221.2 L106.0,219.7 L146.0,186.3 L226.0,144.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>c6288 · lutlock · 24 LUTs: 0.317 s</title><path d="M66.0,216.2 L71.0,225.2 L61.0,225.2 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock · 48 LUTs: 0.361 s</title><path d="M106.0,214.7 L111.0,223.7 L101.0,223.7 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock · 72 LUTs: 7.08 s</title><path d="M146.0,181.3 L151.0,190.3 L141.0,190.3 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock · 120 LUTs: 302 s</title><path d="M226.0,139.2 L231.0,148.2 L221.0,148.2 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s1"><path d="M66.0,160.7 L106.0,159.2 L146.0,152.4 L226.0,136.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>c6288 · random · 24 LUTs: 69.1 s (median of 5)</title><rect x="62.0" y="156.7" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · random · 48 LUTs: 79.3 s (median of 5)</title><rect x="102.0" y="155.2" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · random · 72 LUTs: 145 s (median of 5)</title><rect x="142.0" y="148.4" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · random · 120 LUTs: 581 s (median of 5)</title><rect x="222.0" y="132.8" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s0"><path d="M66.0,157.6 L106.0,138.8 L146.0,104.0 L226.0,104.0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>c6288 · lutlock_wide · 24 LUTs: 91.4 s</title><circle cx="66.0" cy="157.6" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock_wide · 48 LUTs: 485 s</title><circle cx="106.0" cy="138.8" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock_wide · 72 LUTs: &gt; 10800 s (timeout)</title><circle cx="146.0" cy="104.0" r="4" class="" fill="var(--surface)" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c6288 · lutlock_wide · 120 LUTs: &gt; 10800 s (timeout)</title><circle cx="226.0" cy="104.0" r="4" class="" fill="var(--surface)" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<text x="234" y="108.0" class="t2">lutlock_wide</text>
+<text x="234" y="120.0" class="t2">lutlock_fill</text>
+<text x="234" y="140.8" class="t2">random</text>
+<text x="234" y="152.8" class="t2">lutlock</text>
+<text x="366" y="88" class="t" font-weight="600">c7552<tspan class="t2" font-weight="400"> · 4042 gates</tspan></text>
+<line x1="366" x2="526" y1="260.0" y2="260.0" class="g"/><text x="360" y="264.0" text-anchor="end" class="m">10 ms</text>
+<line x1="366" x2="526" y1="234.1" y2="234.1" class="g"/><text x="360" y="238.1" text-anchor="end" class="m">0.1 s</text>
+<line x1="366" x2="526" y1="208.3" y2="208.3" class="g"/><text x="360" y="212.3" text-anchor="end" class="m">1 s</text>
+<line x1="366" x2="526" y1="182.4" y2="182.4" class="g"/><text x="360" y="186.4" text-anchor="end" class="m">10 s</text>
+<line x1="366" x2="526" y1="156.6" y2="156.6" class="g"/><text x="360" y="160.6" text-anchor="end" class="m">100 s</text>
+<line x1="366" x2="526" y1="130.7" y2="130.7" class="g"/><text x="360" y="134.7" text-anchor="end" class="m">1000 s</text>
+<line x1="366" x2="526" y1="104.9" y2="104.9" class="g"/><text x="360" y="108.9" text-anchor="end" class="m">10000 s</text>
+<line x1="366" x2="526" y1="104.0" y2="104.0" class="ax" stroke-dasharray="4 3"/><text x="370" y="99.0" class="m">3 h cap</text><line x1="366" x2="526" y1="260" y2="260" class="ax"/>
+<text x="366.0" y="275" text-anchor="middle" class="m">35</text>
+<text x="406.0" y="275" text-anchor="middle" class="m">70</text>
+<text x="446.0" y="275" text-anchor="middle" class="m">105</text>
+<text x="526.0" y="275" text-anchor="middle" class="m">175</text>
+<text x="446.0" y="291" text-anchor="middle" class="m">LUTs</text>
+<g class="s3"><path d="M366.0,207.3 L406.0,200.7 L446.0,194.7 L526.0,188.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>c7552 · lutlock_fill · 35 LUTs: 1.09 s</title><path d="M366.0,202.3 L371.0,207.3 L366.0,212.3 L361.0,207.3 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock_fill · 70 LUTs: 1.97 s</title><path d="M406.0,195.7 L411.0,200.7 L406.0,205.7 L401.0,200.7 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock_fill · 105 LUTs: 3.37 s</title><path d="M446.0,189.7 L451.0,194.7 L446.0,199.7 L441.0,194.7 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock_fill · 175 LUTs: 5.73 s</title><path d="M526.0,183.7 L531.0,188.7 L526.0,193.7 L521.0,188.7 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s2"><path d="M366.0,209.7 L406.0,199.2 L446.0,194.3 L526.0,192.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>c7552 · lutlock · 35 LUTs: 0.878 s</title><path d="M366.0,204.7 L371.0,213.7 L361.0,213.7 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock · 70 LUTs: 2.24 s</title><path d="M406.0,194.2 L411.0,203.2 L401.0,203.2 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock · 105 LUTs: 3.46 s</title><path d="M446.0,189.3 L451.0,198.3 L441.0,198.3 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock · 175 LUTs: 4.04 s</title><path d="M526.0,187.6 L531.0,196.6 L521.0,196.6 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s1"><path d="M366.0,204.2 L406.0,195.8 L446.0,189.0 L526.0,184.0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>c7552 · random · 35 LUTs: 1.44 s (median of 5)</title><rect x="362.0" y="200.2" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · random · 70 LUTs: 3.04 s (median of 5)</title><rect x="402.0" y="191.8" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · random · 105 LUTs: 5.56 s (median of 5)</title><rect x="442.0" y="185.0" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · random · 175 LUTs: 8.7 s (median of 5)</title><rect x="522.0" y="180.0" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s0"><path d="M366.0,203.4 L406.0,197.4 L446.0,189.6 L526.0,126.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>c7552 · lutlock_wide · 35 LUTs: 1.54 s</title><circle cx="366.0" cy="203.4" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock_wide · 70 LUTs: 2.63 s</title><circle cx="406.0" cy="197.4" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock_wide · 105 LUTs: 5.29 s</title><circle cx="446.0" cy="189.6" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>c7552 · lutlock_wide · 175 LUTs: 1.46e+03 s</title><circle cx="526.0" cy="126.5" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<text x="534" y="130.5" class="t2">lutlock_wide</text>
+<text x="534" y="188.0" class="t2">random</text>
+<text x="534" y="200.0" class="t2">lutlock_fill</text>
+<text x="534" y="212.0" class="t2">lutlock</text>
+<text x="666" y="88" class="t" font-weight="600">decoder<tspan class="t2" font-weight="400"> · 23 gates</tspan></text>
+<line x1="666" x2="826" y1="260.0" y2="260.0" class="g"/><text x="660" y="264.0" text-anchor="end" class="m">10 ms</text>
+<line x1="666" x2="826" y1="234.1" y2="234.1" class="g"/><text x="660" y="238.1" text-anchor="end" class="m">0.1 s</text>
+<line x1="666" x2="826" y1="208.3" y2="208.3" class="g"/><text x="660" y="212.3" text-anchor="end" class="m">1 s</text>
+<line x1="666" x2="826" y1="182.4" y2="182.4" class="g"/><text x="660" y="186.4" text-anchor="end" class="m">10 s</text>
+<line x1="666" x2="826" y1="156.6" y2="156.6" class="g"/><text x="660" y="160.6" text-anchor="end" class="m">100 s</text>
+<line x1="666" x2="826" y1="130.7" y2="130.7" class="g"/><text x="660" y="134.7" text-anchor="end" class="m">1000 s</text>
+<line x1="666" x2="826" y1="104.9" y2="104.9" class="g"/><text x="660" y="108.9" text-anchor="end" class="m">10000 s</text>
+<line x1="666" x2="826" y1="104.0" y2="104.0" class="ax" stroke-dasharray="4 3"/><text x="670" y="99.0" class="m">3 h cap</text><line x1="666" x2="826" y1="260" y2="260" class="ax"/>
+<text x="666.0" y="275" text-anchor="middle" class="m">2</text>
+<text x="719.3" y="275" text-anchor="middle" class="m">4</text>
+<text x="826.0" y="275" text-anchor="middle" class="m">8</text>
+<text x="746.0" y="291" text-anchor="middle" class="m">LUTs</text>
+<g class="s3"><path d="M666.0,258.0 L719.3,254.0 L826.0,252.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>decoder · lutlock_fill · 2 LUTs: 0.012 s</title><path d="M666.0,253.0 L671.0,258.0 L666.0,263.0 L661.0,258.0 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>decoder · lutlock_fill · 4 LUTs: 0.017 s</title><path d="M719.3,249.0 L724.3,254.0 L719.3,259.0 L714.3,254.0 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>decoder · lutlock_fill · 8 LUTs: 0.02 s</title><path d="M826.0,247.2 L831.0,252.2 L826.0,257.2 L821.0,252.2 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s2"><path d="M666.0,256.2 L719.3,252.8 L826.0,253.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>decoder · lutlock · 2 LUTs: 0.014 s</title><path d="M666.0,251.2 L671.0,260.2 L661.0,260.2 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>decoder · lutlock · 4 LUTs: 0.019 s</title><path d="M719.3,247.8 L724.3,256.8 L714.3,256.8 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>decoder · lutlock · 8 LUTs: 0.018 s</title><path d="M826.0,248.4 L831.0,257.4 L821.0,257.4 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s1"><path d="M666.0,258.9 L719.3,252.8 L826.0,251.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>decoder · random · 2 LUTs: 0.011 s (median of 5)</title><rect x="662.0" y="254.9" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>decoder · random · 4 LUTs: 0.019 s (median of 5)</title><rect x="715.3" y="248.8" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>decoder · random · 8 LUTs: 0.021 s (median of 5)</title><rect x="822.0" y="247.7" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s0"><path d="M666.0,254.0 L719.3,256.2 L826.0,251.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>decoder · lutlock_wide · 2 LUTs: 0.017 s</title><circle cx="666.0" cy="254.0" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>decoder · lutlock_wide · 4 LUTs: 0.014 s</title><circle cx="719.3" cy="256.2" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>decoder · lutlock_wide · 8 LUTs: 0.022 s</title><circle cx="826.0" cy="251.1" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<text x="834" y="255.1" class="t2">lutlock_wide</text>
+<text x="834" y="267.1" class="t2">random</text>
+<text x="834" y="279.1" class="t2">lutlock_fill</text>
+<text x="834" y="291.1" class="t2">lutlock</text>
+<text x="66" y="318" class="t" font-weight="600">ctrl_com<tspan class="t2" font-weight="400"> · 40 gates</tspan></text>
+<line x1="66" x2="226" y1="490.0" y2="490.0" class="g"/><text x="60" y="494.0" text-anchor="end" class="m">10 ms</text>
+<line x1="66" x2="226" y1="464.1" y2="464.1" class="g"/><text x="60" y="468.1" text-anchor="end" class="m">0.1 s</text>
+<line x1="66" x2="226" y1="438.3" y2="438.3" class="g"/><text x="60" y="442.3" text-anchor="end" class="m">1 s</text>
+<line x1="66" x2="226" y1="412.4" y2="412.4" class="g"/><text x="60" y="416.4" text-anchor="end" class="m">10 s</text>
+<line x1="66" x2="226" y1="386.6" y2="386.6" class="g"/><text x="60" y="390.6" text-anchor="end" class="m">100 s</text>
+<line x1="66" x2="226" y1="360.7" y2="360.7" class="g"/><text x="60" y="364.7" text-anchor="end" class="m">1000 s</text>
+<line x1="66" x2="226" y1="334.9" y2="334.9" class="g"/><text x="60" y="338.9" text-anchor="end" class="m">10000 s</text>
+<line x1="66" x2="226" y1="334.0" y2="334.0" class="ax" stroke-dasharray="4 3"/><text x="70" y="329.0" class="m">3 h cap</text><line x1="66" x2="226" y1="490" y2="490" class="ax"/>
+<text x="66.0" y="505" text-anchor="middle" class="m">4</text>
+<text x="146.0" y="505" text-anchor="middle" class="m">8</text>
+<text x="226.0" y="505" text-anchor="middle" class="m">12</text>
+<text x="146.0" y="521" text-anchor="middle" class="m">LUTs</text>
+<g class="s3"><path d="M66.0,488.0 L146.0,480.6 L226.0,481.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>ctrl_com · lutlock_fill · 4 LUTs: 0.012 s</title><path d="M66.0,483.0 L71.0,488.0 L66.0,493.0 L61.0,488.0 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_com · lutlock_fill · 8 LUTs: 0.023 s</title><path d="M146.0,475.6 L151.0,480.6 L146.0,485.6 L141.0,480.6 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_com · lutlock_fill · 12 LUTs: 0.021 s</title><path d="M226.0,476.7 L231.0,481.7 L226.0,486.7 L221.0,481.7 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s2"><path d="M66.0,482.2 L146.0,471.9 L226.0,476.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>ctrl_com · lutlock · 4 LUTs: 0.02 s</title><path d="M66.0,477.2 L71.0,486.2 L61.0,486.2 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_com · lutlock · 8 LUTs: 0.05 s</title><path d="M146.0,466.9 L151.0,475.9 L141.0,475.9 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_com · lutlock · 12 LUTs: 0.033 s</title><path d="M226.0,471.6 L231.0,480.6 L221.0,480.6 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s1"><path d="M66.0,488.0 L146.0,483.4 L226.0,472.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>ctrl_com · random · 4 LUTs: 0.012 s (median of 5)</title><rect x="62.0" y="484.0" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_com · random · 8 LUTs: 0.018 s (median of 5)</title><rect x="142.0" y="479.4" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_com · random · 12 LUTs: 0.046 s (median of 5)</title><rect x="222.0" y="468.9" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s0"><path d="M66.0,487.1 L146.0,478.8 L226.0,481.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>ctrl_com · lutlock_wide · 4 LUTs: 0.013 s</title><circle cx="66.0" cy="487.1" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_com · lutlock_wide · 8 LUTs: 0.027 s</title><circle cx="146.0" cy="478.8" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_com · lutlock_wide · 12 LUTs: 0.021 s</title><circle cx="226.0" cy="481.7" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<text x="234" y="476.9" class="t2">random</text>
+<text x="234" y="488.9" class="t2">lutlock</text>
+<text x="234" y="500.9" class="t2">lutlock_wide</text>
+<text x="234" y="512.9" class="t2">lutlock_fill</text>
+<text x="366" y="318" class="t" font-weight="600">ctrl_id<tspan class="t2" font-weight="400"> · 108 gates</tspan></text>
+<line x1="366" x2="526" y1="490.0" y2="490.0" class="g"/><text x="360" y="494.0" text-anchor="end" class="m">10 ms</text>
+<line x1="366" x2="526" y1="464.1" y2="464.1" class="g"/><text x="360" y="468.1" text-anchor="end" class="m">0.1 s</text>
+<line x1="366" x2="526" y1="438.3" y2="438.3" class="g"/><text x="360" y="442.3" text-anchor="end" class="m">1 s</text>
+<line x1="366" x2="526" y1="412.4" y2="412.4" class="g"/><text x="360" y="416.4" text-anchor="end" class="m">10 s</text>
+<line x1="366" x2="526" y1="386.6" y2="386.6" class="g"/><text x="360" y="390.6" text-anchor="end" class="m">100 s</text>
+<line x1="366" x2="526" y1="360.7" y2="360.7" class="g"/><text x="360" y="364.7" text-anchor="end" class="m">1000 s</text>
+<line x1="366" x2="526" y1="334.9" y2="334.9" class="g"/><text x="360" y="338.9" text-anchor="end" class="m">10000 s</text>
+<line x1="366" x2="526" y1="334.0" y2="334.0" class="ax" stroke-dasharray="4 3"/><text x="370" y="329.0" class="m">3 h cap</text><line x1="366" x2="526" y1="490" y2="490" class="ax"/>
+<text x="366.0" y="505" text-anchor="middle" class="m">8</text>
+<text x="424.2" y="505" text-anchor="middle" class="m">16</text>
+<text x="526.0" y="505" text-anchor="middle" class="m">30</text>
+<text x="446.0" y="521" text-anchor="middle" class="m">LUTs</text>
+<g class="s3"><path d="M366.0,483.4 L424.2,473.6 L526.0,463.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>ctrl_id · lutlock_fill · 8 LUTs: 0.018 s</title><path d="M366.0,478.4 L371.0,483.4 L366.0,488.4 L361.0,483.4 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_id · lutlock_fill · 16 LUTs: 0.043 s</title><path d="M424.2,468.6 L429.2,473.6 L424.2,478.6 L419.2,473.6 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_id · lutlock_fill · 30 LUTs: 0.104 s</title><path d="M526.0,458.7 L531.0,463.7 L526.0,468.7 L521.0,463.7 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s2"><path d="M366.0,478.4 L424.2,478.8 L526.0,462.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>ctrl_id · lutlock · 8 LUTs: 0.028 s</title><path d="M366.0,473.4 L371.0,482.4 L361.0,482.4 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_id · lutlock · 16 LUTs: 0.027 s</title><path d="M424.2,473.8 L429.2,482.8 L419.2,482.8 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_id · lutlock · 30 LUTs: 0.112 s</title><path d="M526.0,457.9 L531.0,466.9 L521.0,466.9 Z" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s1"><path d="M366.0,478.0 L424.2,469.2 L526.0,459.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>ctrl_id · random · 8 LUTs: 0.029 s (median of 5)</title><rect x="362.0" y="474.0" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_id · random · 16 LUTs: 0.064 s (median of 5)</title><rect x="420.2" y="465.2" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_id · random · 30 LUTs: 0.15 s (median of 5)</title><rect x="522.0" y="455.6" width="8" height="8" rx="1" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<g class="s0"><path d="M366.0,476.3 L424.2,462.2 L526.0,451.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+<g><title>ctrl_id · lutlock_wide · 8 LUTs: 0.034 s</title><circle cx="366.0" cy="476.3" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_id · lutlock_wide · 16 LUTs: 0.119 s</title><circle cx="424.2" cy="462.2" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+<g><title>ctrl_id · lutlock_wide · 30 LUTs: 0.302 s</title><circle cx="526.0" cy="451.7" r="4" class="" fill="currentColor" stroke="currentColor" stroke-width="2"/></g>
+</g>
+<text x="534" y="455.7" class="t2">lutlock_wide</text>
+<text x="534" y="467.7" class="t2">random</text>
+<text x="534" y="479.7" class="t2">lutlock</text>
+<text x="534" y="491.7" class="t2">lutlock_fill</text>
+</svg>

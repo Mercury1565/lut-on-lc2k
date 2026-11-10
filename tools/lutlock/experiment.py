@@ -165,6 +165,119 @@ def cmd_summary(a):
     print("\n".join(L))
 
 
+# ---------------------------------------------------------------- plot (dependency-free SVG)
+# Categorical slots (fixed entity -> color, never by rank), light / dark surface variants.
+_SERIES = [("lutlock_wide", "#2a78d6", "#3987e5", "circle"),
+           ("random", "#eb6834", "#d95926", "square"),
+           ("lutlock", "#1baf7a", "#199e70", "triangle"),
+           ("lutlock_fill", "#eda100", "#c98500", "diamond")]
+
+
+def _marker(shape, x, y, r, cls, hollow):
+    fill = "var(--surface)" if hollow else "currentColor"
+    a = f'class="{cls}" fill="{fill}" stroke="currentColor" stroke-width="2"'
+    if shape == "circle":
+        return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" {a}/>'
+    if shape == "square":
+        return f'<rect x="{x - r:.1f}" y="{y - r:.1f}" width="{2 * r}" height="{2 * r}" rx="1" {a}/>'
+    if shape == "triangle":
+        return f'<path d="M{x:.1f},{y - r - 1:.1f} L{x + r + 1:.1f},{y + r:.1f} L{x - r - 1:.1f},{y + r:.1f} Z" {a}/>'
+    return f'<path d="M{x:.1f},{y - r - 1:.1f} L{x + r + 1:.1f},{y:.1f} L{x:.1f},{y + r + 1:.1f} L{x - r - 1:.1f},{y:.1f} Z" {a}/>'
+
+
+def cmd_plot(a):
+    """Small multiples: one panel per circuit, attack time (log) vs LUTs, one line per
+    strategy (random = median of seeds). Timeouts: hollow marker on the dashed cap line."""
+    import math
+    from html import escape
+    with open(a.csv) as f:
+        rows = [r for r in csv.DictReader(f) if r["status"] in ("solved", "timeout")]
+    circuits = list(dict.fromkeys(r["circuit"] for r in rows))
+    cap = max(float(r["timeout_s"]) for r in rows)
+    lo_t = 0.01
+    lmin, lmax = math.log10(lo_t), math.log10(cap)
+    cols = min(3, len(circuits))
+    nrow = math.ceil(len(circuits) / cols)
+    PW, PH, ML, MR, MT, MB = 300, 230, 56, 84, 34, 40
+    W, H = cols * PW + 20, nrow * PH + 76
+    css = []
+    for i, (s, cl, cd, _) in enumerate(_SERIES):
+        css.append(f".s{i}{{color:{cl}}}")
+    dark = "".join(f".s{i}{{color:{cd}}}" for i, (s, cl, cd, _) in enumerate(_SERIES))
+    tok_l = "--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9"
+    tok_d = "--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a"
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
+         f'font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">',
+         f"<style>svg{{{tok_l}}}{''.join(css)}"
+         f"@media (prefers-color-scheme:dark){{svg{{{tok_d}}}{dark}}}"
+         ".t{fill:var(--ink)}.t2{fill:var(--ink2)}.m{fill:var(--muted)}"
+         ".g{stroke:var(--grid);stroke-width:1}.ax{stroke:var(--muted);stroke-width:1}</style>",
+         f'<rect width="{W}" height="{H}" fill="var(--surface)"/>',
+         f'<text x="12" y="22" class="t" font-size="15" font-weight="600">SAT-attack time to a proven-equivalent key</text>',
+         f'<text x="12" y="40" class="t2">Median wall-clock s, log scale (random: median of seeds). '
+         f'Hollow marker on the dashed line = not broken within the {int(cap)} s cap. Source: {escape(a.csv)}</text>']
+    # legend (always present for >= 2 series)
+    present = [i for i, (s, *_r) in enumerate(_SERIES) if any(r["strategy"] == s for r in rows)]
+    lx = 12
+    for i in present:
+        s, _, _, shp = _SERIES[i]
+        o.append(f'<g class="s{i}">{_marker(shp, lx + 5, 56, 4, "", False)}</g>'
+                 f'<text x="{lx + 14}" y="60" class="t2">{s}</text>')
+        lx += 30 + 7 * len(s)
+    for ci, c in enumerate(circuits):
+        cr = [r for r in rows if r["circuit"] == c]
+        ox, oy = 10 + (ci % cols) * PW, 70 + (ci // cols) * PH
+        x0, x1, y0, y1 = ox + ML, ox + PW - MR, oy + MT, oy + PH - MB
+        ns = sorted({int(r["n_req"]) for r in cr})
+        nmin, nmax = (ns[0] - 1, ns[-1] + 1) if len(ns) == 1 else (ns[0], ns[-1])
+        X = lambda n: x0 + (n - nmin) / (nmax - nmin) * (x1 - x0)
+        Y = lambda t: y1 - (math.log10(min(max(t, lo_t), cap)) - lmin) / (lmax - lmin) * (y1 - y0)
+        g = cr[0].get("gates", "?")
+        o.append(f'<text x="{x0}" y="{oy + 18}" class="t" font-weight="600">{escape(c)}'
+                 f'<tspan class="t2" font-weight="400"> · {g} gates</tspan></text>')
+        for e in range(math.ceil(lmin), math.floor(lmax) + 1):
+            yy = Y(10 ** e)
+            lab = {-2: "10 ms", -1: "0.1 s", 0: "1 s"}.get(e, f"{10 ** e:g} s")
+            o.append(f'<line x1="{x0}" x2="{x1}" y1="{yy:.1f}" y2="{yy:.1f}" class="g"/>'
+                     f'<text x="{x0 - 6}" y="{yy + 4:.1f}" text-anchor="end" class="m">{lab}</text>')
+        o.append(f'<line x1="{x0}" x2="{x1}" y1="{Y(cap):.1f}" y2="{Y(cap):.1f}" class="ax" stroke-dasharray="4 3"/>'
+                 f'<text x="{x0 + 4}" y="{Y(cap) - 5:.1f}" class="m">{cap / 3600:g} h cap</text>'
+                 f'<line x1="{x0}" x2="{x1}" y1="{y1}" y2="{y1}" class="ax"/>')
+        for n in ns:
+            o.append(f'<text x="{X(n):.1f}" y="{y1 + 15}" text-anchor="middle" class="m">{n}</text>')
+        o.append(f'<text x="{(x0 + x1) / 2:.1f}" y="{y1 + 31}" text-anchor="middle" class="m">LUTs</text>')
+        ends = []
+        for i in reversed(present):   # slot 1 drawn last = on top
+            s, _, _, shp = _SERIES[i]
+            pts = []
+            for n in ns:
+                rs = [r for r in cr if r["strategy"] == s and int(r["n_req"]) == n]
+                if rs:
+                    ts = [float(r["time_s"]) if r["status"] == "solved" else math.inf for r in rs]
+                    m = statistics.median(ts)
+                    pts.append((n, cap if m == math.inf else m, m == math.inf, len(rs)))
+            if not pts:
+                continue
+            d = " ".join(f"{'M' if k == 0 else 'L'}{X(n):.1f},{Y(t):.1f}" for k, (n, t, _, _) in enumerate(pts))
+            o.append(f'<g class="s{i}"><path d="{d}" fill="none" stroke="currentColor" stroke-width="2" '
+                     'stroke-linejoin="round"/>')
+            for n, t, to, k in pts:
+                tip = f"{c} · {s} · {n} LUTs: " + (f"> {int(cap)} s (timeout)" if to else f"{t:.3g} s") \
+                    + (f" (median of {k})" if k > 1 else "")
+                o.append(f"<g><title>{escape(tip)}</title>{_marker(shp, X(n), Y(t), 4, '', to)}</g>")
+            o.append("</g>")
+            ends.append([Y(pts[-1][1]), i, s])
+        ends.sort()   # direct labels at the right end, nudged apart to avoid collisions
+        for k in range(1, len(ends)):
+            ends[k][0] = max(ends[k][0], ends[k - 1][0] + 12)
+        for yy, i, s in ends:
+            o.append(f'<text x="{x1 + 8}" y="{yy + 4:.1f}" class="t2">{s}</text>')
+    o.append("</svg>")
+    with open(a.svg, "w") as f:
+        f.write("\n".join(o))
+    print(f"wrote {a.svg}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -180,8 +293,11 @@ def main(argv=None):
     s = sub.add_parser("summary")
     s.add_argument("--csv", required=True)
     s.add_argument("--md", required=True)
+    pp = sub.add_parser("plot")
+    pp.add_argument("--csv", required=True)
+    pp.add_argument("--svg", required=True)
     a = ap.parse_args(argv)
-    return {"run": cmd_run, "summary": cmd_summary}[a.cmd](a)
+    return {"run": cmd_run, "summary": cmd_summary, "plot": cmd_plot}[a.cmd](a)
 
 
 if __name__ == "__main__":

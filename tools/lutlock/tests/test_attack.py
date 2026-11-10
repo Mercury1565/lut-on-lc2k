@@ -104,3 +104,60 @@ def test_attack_cpu_blocks(block):
     lk, _ = lock_circuit(nl, p1, "lutlock", 6, seed=1)
     r = attack_locked(nl, lk.netlist, lk.key)
     assert r.status == "solved" and r.key_equivalent
+
+
+def test_prime_cnf_defines_function():
+    """y <-> f exactly, for every 2- and 3-input function: under each input assignment the
+    clauses force y = f(x) (they are unit after the inputs are set) and allow nothing else."""
+    from lutlock.attack import _prime_cnf
+    for m in (2, 3):
+        for f in range(1 << (1 << m)):
+            cnf = _prime_cnf(m, f)
+            for i in range(1 << m):
+                forced = {out for cube, out in cnf if all(((i >> j) & 1) == b for j, b in cube)}
+                assert forced == {(f >> i) & 1}, (m, f, i)
+
+
+def test_encoder_free_inputs_matches_simulation():
+    """Free data inputs AND free key bits (exercises canonical hashing, the path the
+    DIP-loop miter and verify_key take): CNF outputs == simulation."""
+    from pysat.solvers import Cadical153
+    nl = bench("c432")
+    lk = lock_netlist(nl, place(nl, 12, "random", seed=4).chosen)
+    L = lk.netlist
+    pool, cl = VarPool(), []
+    enc = _Encoder(pool, cl)
+    pv = {b: pool.new() for b in L.pi_bits}
+    vals = enc.circuit(L, pv)
+    rng = random.Random(2)
+    with Cadical153(bootstrap_with=cl) as s:
+        for _ in range(40):
+            vec = rng.getrandbits(len(L.pi_bits))
+            assert s.solve(assumptions=[pv[b] if (vec >> k) & 1 else -pv[b] for k, b in enumerate(L.pi_bits)])
+            pos = set(v for v in s.get_model() if v > 0)
+            sim = L.eval_ints([vec])[0]
+            for j, b in enumerate(L.po_bits):
+                v = vals[b]
+                got = v if isinstance(v, bool) else (abs(v) in pos) == (v > 0)
+                assert bool(got) == bool((sim >> j) & 1)
+
+
+@pytest.mark.parametrize("circuit", ["c432", "c880"])
+def test_verify_key_agrees_with_plain_miter(circuit):
+    """verify_key (hashed, used for success) == cnf.equivalent (plain Tseitin miter,
+    independent code) on the correct key, an attack-recovered key and wrong keys."""
+    from lutlock.attack import verify_key
+    from lutlock.cnf import equivalent
+    nl = bench(circuit)
+    lk = lock_netlist(nl, place(nl, 16, "random", seed=3).chosen)
+    L = lk.netlist
+    r = attack_locked(nl, L)
+    rng = random.Random(5)
+    keys = [lk.key, r.key] + [lk.key ^ (1 << rng.randrange(lk.key_bits)) for _ in range(6)] \
+        + [rng.getrandbits(lk.key_bits) for _ in range(3)]
+    seen = set()
+    for k in keys:
+        ref = equivalent(nl, L, {("key", i): (k >> i) & 1 for i in range(lk.key_bits)})[0]
+        assert verify_key(nl, L, k) == ref, hex(k)
+        seen.add(ref)
+    assert seen == {True, False}   # both outcomes exercised

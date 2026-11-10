@@ -29,7 +29,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass
 
-from .cnf import VarPool, _gate_clauses, equivalent
+from .cnf import VarPool, _gate_clauses
 from .netlist import LUT_TYPES, Netlist, truth_table
 
 SOLVER = "Cadical153"
@@ -60,6 +60,33 @@ def _key_bits(locked: Netlist) -> list:
     raise ValueError("locked netlist has no `key` input port")
 
 
+_PRIME = {}
+
+
+def _prime_cnf(m: int, f: int) -> list:
+    """Clauses for y <-> f(x0..x{m-1}) from the prime implicants of f and of ~f (the
+    'complete' Tseitin encoding: unit propagation infers everything it can). Returned as
+    [(cube, out)]: cube = [(j, bit)] means 'x_j == bit for all j -> y == out'."""
+    key = (m, f)
+    if key in _PRIME:
+        return _PRIME[key]
+    from itertools import product
+    out = []
+    for want in (1, 0):
+        imps = []
+        for c in product((None, 0, 1), repeat=m):   # every cube; keep the implicants
+            if all(((f >> i) & 1) == want for i in range(1 << m)
+                   if all(b is None or ((i >> j) & 1) == b for j, b in enumerate(c))):
+                imps.append(c)
+        for c in imps:   # keep primes: no implicant has a strict subset of its literals
+            fixed = {j for j, b in enumerate(c) if b is not None}
+            if not any(d != c and {j for j, b in enumerate(d) if b is not None} < fixed
+                       and all(c[j] == d[j] for j, b in enumerate(d) if b is not None) for d in imps):
+                out.append(([(j, b) for j, b in enumerate(c) if b is not None], want))
+    _PRIME[key] = out
+    return out
+
+
 class _Encoder:
     """Tseitin with constant propagation. A signal value is either a Python bool
     (constant) or a non-zero int literal."""
@@ -82,24 +109,59 @@ class _Encoder:
             data, cfg = vals[:n], vals[n:]
             if all(isinstance(v, bool) for v in data):
                 return cfg[sum(1 << k for k, v in enumerate(data) if v)]
+            if all(isinstance(v, bool) for v in cfg):   # known key: a plain n-input function
+                return self.func(sum(1 << k for k, v in enumerate(cfg) if v), data)
             return self._tseitin(t, vals)
-        free = [k for k, v in enumerate(vals) if not isinstance(v, bool)]
-        tt = self.tt(t)
+        return self.func(self.tt(t), vals)
+
+    def func(self, tt: int, vals: list):
+        """Output of the function with truth table `tt` (bit k of the index = vals[k]),
+        in canonical form: constant inputs folded, unused inputs dropped, inputs as sorted
+        positive variables, output polarity normalized so f(0..0) = 0. Two gates that compute
+        the same function of the same signals then share one variable, whatever their cell
+        type (e.g. a LUT with a known key and the gate it replaced; AND(a,~b) and ANDNOT(a,b))."""
         base = sum(1 << k for k, v in enumerate(vals) if v is True)
-        if not free:
-            return bool((tt >> base) & 1)
-        if len(free) == 1:
-            k = free[0]
-            f0, f1 = (tt >> base) & 1, (tt >> (base | 1 << k)) & 1
-            if f0 == f1:
-                return bool(f0)
-            return vals[k] if f1 else -vals[k]
-        return self._tseitin(t, vals)
+        free = [(k, v) for k, v in enumerate(vals) if not isinstance(v, bool)]
+        uv = sorted({abs(v) for _, v in free})
+        m = len(uv)
+        f = 0
+        for idx in range(1 << m):
+            a = {x: (idx >> j) & 1 for j, x in enumerate(uv)}
+            old = base
+            for k, v in free:
+                if a[abs(v)] ^ (v < 0):
+                    old |= 1 << k
+            f |= ((tt >> old) & 1) << idx
+        j = 0
+        while j < m:   # drop inputs f does not depend on
+            lo = [(f >> i) & 1 for i in range(1 << m) if not (i >> j) & 1]
+            hi = [(f >> i) & 1 for i in range(1 << m) if (i >> j) & 1]
+            if lo == hi:
+                f = sum(b << i for i, b in enumerate(lo))
+                del uv[j]
+                m -= 1
+            else:
+                j += 1
+        if m == 0:
+            return bool(f & 1)
+        neg = bool(f & 1)
+        if neg:
+            f ^= (1 << (1 << m)) - 1
+        if m == 1:   # f = x
+            return -uv[0] if neg else uv[0]
+        h = (m, f, tuple(uv))
+        y = self._hash.get(h)
+        if y is None:
+            y = self.pool.new()
+            for cube, out in _prime_cnf(m, f):
+                self.cl.append([(-uv[j] if bit else uv[j]) for j, bit in cube] + [y if out else -y])
+            self._hash[h] = y
+        return -y if neg else y
 
     def _tseitin(self, t, vals):
-        # Identical gates on identical inputs share one variable. This makes the two
-        # miter copies share all key-independent logic (as attack tools such as `sld` do)
-        # and lets DIP copies reuse it too.
+        # LUT with unknown key bits. Identical LUTs on identical inputs share one variable.
+        # Together with func(), this makes the two miter copies share all key-independent
+        # logic (as attack tools such as `sld` do) and lets DIP copies reuse it too.
         h = (t, tuple(vals))
         y = self._hash.get(h)
         if y is not None:
@@ -211,6 +273,50 @@ def sat_attack(locked: Netlist, oracle, max_dips: int | None = None, progress=No
         s.delete()
 
 
+def verify_key(orig: Netlist, locked: Netlist, key: int) -> bool:
+    """True iff locked(X, key) == orig(X) for every X (SAT miter UNSAT).
+
+    Same structurally hashed encoder as the attack, with the key as constants: every LUT
+    becomes a known function, and a LUT whose recovered function equals the replaced gate
+    merges with it. A plain miter (cnf.equivalent) of two copies of a multiplier is a
+    classic hard SAT instance (c6288: > 90 s even for 8 LUTs); hashed, the miter shrinks
+    to the LUTs that differ from the original only on don't-care patterns.
+    Ports the original has but the locked netlist doesn't (the CPU blocks' placeholder
+    `key`) are tied to 0, as in oracle_fn. Cross-checked against cnf.equivalent in tests."""
+    from pysat import solvers
+    pool, cl = VarPool(), []
+    enc = _Encoder(pool, cl)
+    lidx = locked.pi_index()
+    X = {nb: pool.new() for nb in _data_ports(locked)}
+    kb = _key_bits(locked)
+    lv = {locked.pi_bits[lidx[nb]]: v for nb, v in X.items()}
+    lv.update({b: bool((key >> i) & 1) for i, b in enumerate(kb)})
+    ov = {b: X.get(nb, False) for nb, b in zip(orig.pi_index(), orig.pi_bits)}
+    vl = enc.circuit(locked, lv)
+    vo = enc.circuit(orig, ov)
+    lo_bits = dict(zip(locked.po_names(), locked.po_bits))
+    diffs = []
+    for nb, b in zip(orig.po_names(), orig.po_bits):
+        a, c = vo[b], vl[lo_bits[nb]]
+        if type(a) is type(c) and a == c:
+            continue
+        if isinstance(a, bool) and isinstance(c, bool):
+            return False
+        a = (enc.true if a else -enc.true) if isinstance(a, bool) else a
+        c = (enc.true if c else -enc.true) if isinstance(c, bool) else c
+        d = pool.new()
+        cl += [[-d, a, c], [-d, -a, -c], [d, -a, c], [d, a, -c]]
+        diffs.append(d)
+    if not diffs:
+        return True
+    cl.append(diffs)
+    s = getattr(solvers, SOLVER)(bootstrap_with=cl)
+    try:
+        return not s.solve()
+    finally:
+        s.delete()
+
+
 def attack_locked(orig: Netlist, locked: Netlist, true_key: int | None = None,
                   max_dips: int | None = None, progress=None) -> AttackResult:
     t0 = time.time()
@@ -218,8 +324,7 @@ def attack_locked(orig: Netlist, locked: Netlist, true_key: int | None = None,
     dt = time.time() - t0
     eq = beq = ham = None
     if key is not None:
-        assign = {("key", i): (key >> i) & 1 for i in range(len(_key_bits(locked)))}
-        eq = equivalent(orig, locked, assign)[0]
+        eq = verify_key(orig, locked, key)
         if true_key is not None:
             beq = key == true_key
             ham = bin(key ^ true_key).count("1")

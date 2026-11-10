@@ -11,7 +11,7 @@ This is the running record of what has been done, how it was checked, and how ea
 | 1 | Control refactor, no locking | ✅ done (2026-11-09) | c58d43f (branch `phase1-ctrl-refactor`) |
 | 2 | Gate-level drop-in of the ctrl blocks | ✅ done (2026-11-09) | e4dc162 (branch `phase2-gate-dropin`) |
 | 3 | LUT/key hardware + locking tool | ✅ done (2026-11-09) | branch `phase3-locking` |
-| 4 | SAT-attack security evaluation | 🔶 in progress (attack works; grid not yet run) | branch `phase4-sat-attack` |
+| 4 | SAT-attack security evaluation | ✅ done (2026-11-10) | branch `phase4-sat-attack` |
 | 5 | Wrong-key study + Trojans + `make demo` | not started | |
 
 Git tags:
@@ -20,47 +20,75 @@ Git tags:
 
 ---
 
-## Phase 4 (in progress): SAT-attack security evaluation (2026-11-09)
+## Phase 4: SAT-attack security evaluation (2026-11-09 → 2026-11-10)
 
 ### Goal, and how it serves the PDF
-PDF step 4: measure SAT-attack time with LUT-Lock vs random placement, on ISCAS-85 (c6288, c7552) and on the processor's control logic. The PDF's §3.3 table is the target *shape*: random falls in seconds, LUT-Lock grows roughly exponentially.
+PDF step 4: measure SAT-attack time with LUT-Lock vs random placement, on ISCAS-85 (c6288, c7552) and on the processor's control logic. The PDF's §3.3 table is the target *shape*: random falls quickly, LUT-Lock grows roughly exponentially with the number of LUTs.
 
-### Done so far (committed WIP; work continues on the Linux desktop)
+### What was built
 | File | What |
 |---|---|
 | `benchmarks/iscas85/{c17,c432,c880,c6288,c7552}.bench` | Standard ISCAS-85 netlists (downloaded from pld.ttu.ee/~maksim/benchmarks; text only, checked to contain only bench syntax). |
 | `tools/lutlock/emit.py` `read_bench` | n-input gates fold into 2-input chains, with NAND/NOR/XNOR kept native on the last stage. c6288 parses to its published 32 PI / 32 PO / 2416 gates. c7552 parses to 4042 2-input gates (3512 in the original, because of multi-input gates). |
-| `tools/lutlock/attack.py` | Oracle-guided SAT attack (Subramanyan et al. 2015): miter → DIP → oracle → constrain both keys → repeat; CaDiCaL 1.5.3 via PySAT. Each DIP copy is encoded with **constant propagation** (a LUT with known data inputs becomes one key literal) and **structural hashing** (the two miter copies share all key-independent logic). Success = recovered key **proven equivalent** by an independent miter, not bit-equality. CLI: `python -m lutlock.attack --circuit c6288 --strategy lutlock --n 24`. |
-| `tools/lutlock/experiment.py` | Grid runner: one subprocess per attack (killable at timeout, own memory), parallel, resumable CSV; `summary` writes a markdown table. |
-| `tools/lutlock/place.py` | New strategies `lutlock_fill` and `lutlock_wide` (see below). The rule-4 timing is now computed once per added LUT (was per candidate). `lutlock` itself is unchanged: `make relock` gives a byte-identical key. |
-| `tools/lutlock/tests/test_attack.py` | 15 tests: encoder == simulation for random keys; recovered key correct by **exhaustive brute force** on c17 (independent of SAT); all strategies attacked to an equivalent key on c432/c880; dip-limit reporting; CPU blocks. `make pytest`: **80/80**. |
+| `tools/lutlock/attack.py` | Oracle-guided SAT attack (Subramanyan et al. 2015): miter → DIP → oracle → constrain both keys → repeat; CaDiCaL 1.5.3 via PySAT. Encoding: **constant propagation** (a LUT with known data inputs becomes one key literal) and **canonical structural hashing**. Every gate is hashed by its reduced truth table (constants folded, unused inputs dropped, inputs as sorted positive variables, output polarity normalized) with a complete prime-implicant CNF, so the two miter copies and all DIP copies share all key-independent logic. CLI: `python -m lutlock.attack --circuit c6288 --strategy lutlock_wide --n 24`. |
+| `attack.py` `verify_key` | Success = the recovered key is **proven functionally equivalent** (SAT miter UNSAT), not bit-equal. It uses the hashed encoder with the key as constants, so a correctly recovered LUT merges with the gate it replaced. Cross-checked against the independent plain miter `cnf.equivalent` in tests. |
+| `tools/lutlock/experiment.py` | Grid runner: one subprocess per attack (killable at timeout, own memory), parallel, resumable CSV. `summary` → markdown table. `plot` → dependency-free SVG, small multiples, log time vs LUTs (light/dark). |
+| `tools/lutlock/place.py` | New strategies `lutlock_fill` (fill the smallest output cone with every legal LUT, then the next) and `lutlock_wide` (the same, but start with the cone that depends on the most PIs). The rule-4 timing is computed once per added LUT. `lutlock` itself is unchanged. |
+| `Makefile` | `make attack` (full grid, resumable; knobs `ATTACK_TIMEOUT` (600), `ATTACK_JOBS` (4), `ATTACK_SEEDS` (5), `ATTACK_STRATEGIES`, `ATTACK_CSV`) and `make attack-summary` (→ `results/attack_summary.md` + `results/attack_times.svg`). `LOCK_STRATEGY` default is now **`lutlock_wide`**. |
+| `tools/lutlock/tests/test_attack.py` | 19 tests: prime CNF defines every 2/3-input function; encoder == simulation (constant data inputs, and free data + key inputs); recovered key correct by **exhaustive brute force** on c17 (independent of SAT); `verify_key` == `cnf.equivalent` on correct, recovered and wrong keys (c432, c880); all strategies attacked to an equivalent key on c432/c880; dip-limit reporting; CPU blocks. |
 
-### Findings so far (pilot, not the final grid)
-1. **Structural hashing matters a lot.** Without it, c6288 with 16 random LUTs did not finish in 180 s. With it, the attack takes about 0.15 s, which is consistent with the paper's random baseline (0.6 s at 1 %). The attack is now credible.
-2. **The Phase 3 `lutlock` placement is not stronger than random.** Pilot, 180 s cap, before hashing: c880 16/32/64 LUTs: 15/37/55 DIPs vs random 28/57/67. c7552: 13/33/58 vs 28/45/81. It round-robins over the outputs, one LUT per output cone per round, so each LUT sits alone in its cone and is learned independently.
-3. **Hypothesis under test:** PDF Fig. 5 concentrates LUTs in *the logic feeding one output (O1)*. New strategies:
-   - `lutlock_fill`: fill the smallest output cone with every legal LUT, then the next cone.
-   - `lutlock_wide`: same, but start with the output that depends on the most primary inputs. A cone with k inputs is learnable in ≤ 2^k DIPs, so wide cones should resist longer.
-4. **CPU blocks:** capacity is small under every strategy: decoder 8–9, ctrl_id 30–31, ctrl_com 13 LUTs. The current 48-bit CPU lock falls in about 14 DIPs / 0.01 s. That's expected, and it is the honest processor result so far.
+### Result: the full grid (`make attack ATTACK_TIMEOUT=10800 ATTACK_JOBS=10`, Linux desktop, 12 cores)
+`results/attack.csv` (136 attacks), `results/attack_summary.md` (full table: placed LUTs, key bits, DIPs, time), `results/attack_times.svg` (plot). **134 solved, every recovered key proven equivalent (0 wrong, 0 errors); 2 timeouts.** Median attack time in seconds (DIPs). Random = median of 5 seeds; `lutlock*` placement is deterministic (one run).
+
+| circuit | LUTs | random | lutlock | lutlock_fill | **lutlock_wide** |
+|---|---|---|---|---|---|
+| c6288 | 24 (1 %) | 69 (18) | 0.32 (17) | 0.85 (14) | **91 (11)** |
+| | 48 (2 %) | 79 (21) | 0.36 (17) | 1.6 (21) | **485 (24)** |
+| | 72 (3 %) | 145 (22) | 7.1 (18) | 9.8 (25) | **> 10 800 (28 DIPs at the cap)** |
+| | 120 (5 %) | 581 (30) | 302 (29) | 9 057 (38) | **> 10 800 (30 DIPs at the cap)** |
+| c7552 | 35 | 1.4 (54) | 0.88 (32) | 1.1 (27) | 1.5 (56) |
+| | 70 | 3.0 (94) | 2.2 (76) | 2.0 (52) | 2.6 (95) |
+| | 105 | 5.6 (120) | 3.5 (104) | 3.4 (77) | 5.3 (163) |
+| | 175 | 8.7 (163) | 4.0 (129) | 5.7 (71) | **1 456 (330)** |
+| decoder | 2 / 4 / 8 | ≤ 0.02 (5 / 9 / 11) | ≤ 0.02 | ≤ 0.02 | ≤ 0.02 (5 / 9 / 12) |
+| ctrl_com | 4 / 8 / 12 | ≤ 0.05 (7 / 18 / 23) | ≤ 0.05 | ≤ 0.02 | ≤ 0.03 (10 / 18 / 20) |
+| ctrl_id | 8 / 16 / 30 | 0.03 / 0.06 / 0.15 (21 / 35 / 59) | ≤ 0.11 | ≤ 0.10 | 0.03 / 0.12 / 0.30 (31 / 65 / 72) |
+
+### Findings
+1. **The PDF's shape is reproduced on c6288 with `lutlock_wide`.** Random grows mildly, from 69 s to 581 s over 1 → 5 %. `lutlock_wide` goes 91 s → 485 s → not broken in 3 h at only 3 %. Even the slowest random seed at 5 % (3 134 s) fell within the cap. The PDF reports random at ~0.6 s; ours is ~70 s because each miter call on a multiplier is expensive however the LUTs are placed. The shape is the comparable quantity, not the absolute seconds.
+2. **c7552 is much weaker for every placement.** Random is ≤ 9 s at 5 %. `lutlock_wide` only separates at 5 % (1 456 s vs 8.7 s, 167×). c7552's output cones are narrower and it has 207 PIs feeding many small cones. More LUTs (or a wider target cone) are needed there.
+3. **Placement inside the *widest* cone is what matters.** The Phase 3 `lutlock` (round-robin over outputs, one LUT per cone per round) and `lutlock_fill` (smallest cone first) are **weaker than random**, up to 200× on c6288. They put the LUTs in small cones, which the attacker learns from a handful of DIPs over few inputs. This matches PDF Fig. 5 (all LUTs in the logic of one output) and the "≤ 2^k DIPs for a k-input cone" argument.
+4. **The CPU control blocks fall in < 0.3 s under every strategy.** This is the honest processor result: decoder (4 PIs, ≤ 8 LUTs), ctrl_com (≤ 13 LUTs) and ctrl_id (≤ 34 LUTs) are too small for placement to matter. The deployed 48-bit lock (ctrl_id 8 + ctrl_com 4, `lutlock_wide`) falls in 31 + 10 DIPs, ≈ 0.04 s. Decoder numbers are reported for completeness only. A 4-input block is brute-forceable whatever the placement (walkthrough §2.2).
+5. **Structural hashing is essential, in the success check too.** Bug found on Linux: the first pilot run recorded *every* c6288 job as a 300 s timeout. The DIP loop had finished (8 random LUTs: 10 DIPs, 11 s), but the success check was a plain `cnf.equivalent` miter of two c6288 multipliers (> 90 s even for 8 LUTs, the classic hard SAT case), and it runs inside the job timeout. Fixed with `verify_key` (3–17 s on c6288). The earlier note "16 random LUTs in about 0.15 s" could not be reproduced (8 random LUTs take 11 s) and is withdrawn. Reported attack time = DIP loop only; verification is not counted.
+6. **Random placement isn't free.** It breaks rules 3/4: c6288 random locks have up to 18 adjacent LUT pairs and depth up to 124 → 139. All `lutlock*` locks keep depth unchanged and 0 adjacent pairs.
+
+### CPU lock changed to `lutlock_wide` (Phase 3 artefacts regenerated)
+`make relock LOCK_STRATEGY=lutlock_wide` (now the default): ctrl_id 8 LUTs (cap 34), ctrl_com 4 LUTs (cap 13), 48 key bits, depth 14 → 14 and 10 → 10, 0 adjacent LUTs, area +15 % / +20 %; `results/lock_report.md` regenerated. Trade-off: concentrating in the widest cone picks some ctrl_id gates with p1 0.69–0.83, less skewed than the round-robin lock (rule 2 is weaker so that rule 1 can concentrate). Since the CPU blocks fall in < 1 s either way, the choice follows the ISCAS evidence.
+
+### Verification (Linux desktop)
+| check | result |
+|---|---|
+| `make pytest` | **84/84** |
+| `make relock LOCK_STRATEGY=lutlock_wide` | tool checks: sim ok, SAT equiv (correct key) PROVEN, zero key differs, bench ok (both blocks) |
+| `make regress.locked` (correct key) | **36/36** |
+| `make regress.locked KEY=none` | 0/36 (as intended) |
+| `make regress.locked KEY=<random 48-bit key>` | 0/36 (as intended) |
+| `make equiv-locked` | ctrl_id and ctrl_com: RTL == locked netlist with the correct key (miter UNSAT) |
+| `make regress`, `make regress.gate` | 36/36, 36/36 (no RTL change; sanity) |
+| attack grid | 134/134 solved keys proven equivalent; 0 errors |
+
+### Deviations from the walkthrough
+- **No cross-check against Subramanyan's `sld`.** Correctness of the attack rests on exhaustive brute force on c17, the encoder-vs-simulation tests, and two independent equivalence checkers (`verify_key` vs `cnf.equivalent`). An `sld` cross-check on the `.bench` files is still worth doing if the tool can be built.
+- **CPU-block LUT counts** are 2/4/8, 4/8/12 and 8/16/30 instead of 1/2/3/5 % plus {10, 20, 40}. The blocks' capacity (decoder 8–9, ctrl_com 13, ctrl_id 30–34) makes 40 impossible.
+- **Strategies:** four (`random`, `lutlock`, `lutlock_fill`, `lutlock_wide`) instead of two. The Phase 3 `lutlock` turned out weaker than random, which is reported, not hidden.
+- **Output names:** `results/attack.csv` / `attack_summary.md` / `attack_times.svg` (the walkthrough says `attack_times.csv`). The plot is an SVG written without matplotlib, so there's no new dependency.
+- Timings come from 10 parallel jobs on one machine (some noise). The gaps that drive the conclusions are ≥ 10×.
 
 ### Compute note
-A 4-strategy pilot at 12 parallel jobs on the 12-core Mac pinned every core and was stopped. Long runs belong on the Linux desktop. Use `--jobs` ≤ cores − 2 there, and keep `--jobs 2`–`4` with short timeouts on the laptop.
+On the 12-core Linux desktop at 10 jobs the full grid took ≈ 3.5 h (it starts c7552 only after the slowest c6288 job, so the two 3 h caps dominate). Peak memory per attack ≤ 310 MB. On the Mac, keep `ATTACK_JOBS` at 2–4 with short timeouts (a 12-job run pinned it before).
 
-### Next steps (on the Linux desktop)
-```
-git fetch && git checkout phase4-sat-attack
-scripts/install_oss_tools.sh                 # if the venv/tools aren't there yet
-make synth/ctrl_id.vg synth/ctrl_com.vg synth/decoder.vg && make -j traces && make pytest
-# 1) pilot: do fill/wide beat random? (~10 min on 8 jobs)
-PYTHONPATH=tools .venv/bin/python -m lutlock.experiment run --csv results/attack_pilot.csv \
-    --timeout 300 --jobs 8 --circuits c6288 --luts 24 48 \
-    --strategies lutlock lutlock_fill lutlock_wide random --random-seeds 3
-PYTHONPATH=tools .venv/bin/python -m lutlock.experiment summary --csv results/attack_pilot.csv --md results/attack_pilot.md
-# 2) then the full grid: c6288 at 24 48 72 120 LUTs and c7552 at 35 70 105 175 (the PDF's
-#    1/2/3/5 %), the best lutlock variant vs random (5 seeds), plus ctrl_id/ctrl_com/decoder;
-#    timeout 10800 s for the PDF comparison (run overnight, resumable), results/attack.csv + summary
-```
-Then: pick the default CPU strategy from the data (re-lock and re-run `regress.locked` / `equiv-locked` if it changes), add `make attack` / `make attack-summary` targets, tick the §8 item "SAT success checked by equivalence", and write up Phase 4.
+### Next: Phase 5
+Wrong-key sweep and corruptibility (§6.4), the Trojan study (§6.5) and `make demo`.
 
 ---
 

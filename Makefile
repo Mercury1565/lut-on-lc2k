@@ -152,7 +152,7 @@ GATE_FILES  = $(filter-out $(GATE_RTL), $(SOURCES)) $(GATE_BLOCKS:%=synth/%.vg)
 LOCK_DIR      = build/lock
 LOCK_ID_N    ?= 8
 LOCK_COM_N   ?= 4
-LOCK_STRATEGY ?= lutlock
+LOCK_STRATEGY ?= lutlock_wide
 LOCK_SEED    ?= 1
 LOCKED_FILES  = $(filter-out $(GATE_RTL), $(SOURCES)) \
                 $(GATE_BLOCKS:%=$(LOCK_DIR)/%_locked.v) $(GATE_BLOCKS:%=$(LOCK_DIR)/%.v)
@@ -349,7 +349,8 @@ pytest: $(EQUIV_BLOCKS:%=synth/%.vg)
 # Lock ctrl_id/ctrl_com: placement from workload traces, then locked netlists, key.hex,
 # key_layout.svh, .bench and lock.json in build/lock/. The tool verifies (sim + SAT)
 # locked(correct key) == original before writing anything.
-# Parameters: LOCK_ID_N, LOCK_COM_N, LOCK_STRATEGY (lutlock|random), LOCK_SEED.
+# Parameters: LOCK_ID_N, LOCK_COM_N, LOCK_STRATEGY (lutlock_wide = default, chosen by the Phase 4
+# SAT-attack grid; also lutlock|lutlock_fill|random), LOCK_SEED.
 # To re-lock with other parameters: make relock LOCK_ID_N=.. (overwrites build/lock files)
 LUTLOCK_PY = $(wildcard tools/lutlock/*.py)
 $(LOCK_DIR)/key.hex: $(GATE_BLOCKS:%=synth/%.vg) verilog/lut.sv $(PROGRAMS:programs/%=output_trace/%.out) $(LUTLOCK_PY) | build
@@ -370,6 +371,31 @@ equiv-locked: $(LOCK_DIR)/key.hex
 	        ../yosys/equiv.sh) || { echo "equiv-locked: FAIL for $$m"; exit 1; }; \
 	done
 .PHONY: lock relock equiv-locked
+
+# ---- LUT-Lock Phase 4: SAT-attack grid ---- #
+# Oracle-guided SAT attack (tools/lutlock/attack.py) on ISCAS-85 and the CPU control blocks,
+# LUT-Lock placement vs random. Resumable: re-running skips rows already in ATTACK_CSV.
+# The ISCAS LUT counts are the PDF's 1/2/3/5 % of gates. HEAVY: keep ATTACK_JOBS at 2-4 on a
+# laptop, <= cores-2 on a desktop. The PDF comparison uses ATTACK_TIMEOUT=10800 (overnight).
+ATTACK_CSV        ?= results/attack.csv
+ATTACK_TIMEOUT    ?= 600
+ATTACK_JOBS       ?= 4
+ATTACK_SEEDS      ?= 5
+ATTACK_STRATEGIES ?= lutlock lutlock_fill lutlock_wide random
+ATTACK_GRID = c6288:24,48,72,120 c7552:35,70,105,175 decoder:2,4,8 ctrl_com:4,8,12 ctrl_id:8,16,30
+ATTACK_RUN  = PATH="$(PATH)" PYTHONPATH=tools $(PY) -m lutlock.experiment
+attack: $(EQUIV_BLOCKS:%=synth/%.vg) $(PROGRAMS:programs/%=output_trace/%.out) | results
+	@for g in $(ATTACK_GRID); do \
+	    c=$${g%%:*}; n=$$(echo $${g#*:} | tr , ' '); \
+	    $(ATTACK_RUN) run --csv $(ATTACK_CSV) --timeout $(ATTACK_TIMEOUT) --jobs $(ATTACK_JOBS) \
+	        --circuits $$c --luts $$n --strategies $(ATTACK_STRATEGIES) --random-seeds $(ATTACK_SEEDS) \
+	        || exit 1; \
+	done
+	$(MAKE) attack-summary
+attack-summary:
+	$(ATTACK_RUN) summary --csv $(ATTACK_CSV) --md $(ATTACK_CSV:.csv=_summary.md)
+	$(ATTACK_RUN) plot --csv $(ATTACK_CSV) --svg $(ATTACK_CSV:.csv=_times.svg)
+.PHONY: attack attack-summary
 
 ########################################
 # ---- Program Memory Compilation ---- #
