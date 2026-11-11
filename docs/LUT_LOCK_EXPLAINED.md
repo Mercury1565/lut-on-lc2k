@@ -12,6 +12,10 @@ Where it helps, it points at the exact code to look at.
 Other documents go deeper:
 - [`LUT_LOCK_WALKTHROUGH.md`](LUT_LOCK_WALKTHROUGH.md) is the original plan.
 - [`PROGRESS.md`](PROGRESS.md) is the detailed phase-by-phase log.
+<<<<<<< Updated upstream
+=======
+- [`LUT_LOCK_STUDY.md`](LUT_LOCK_STUDY.md) is a paper-style write-up of the LUTs and the attacks (Phases 2–5).
+>>>>>>> Stashed changes
 - `results/` holds the raw result tables.
 
 Every number below is copied from those result files.
