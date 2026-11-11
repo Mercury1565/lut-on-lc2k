@@ -1,0 +1,17 @@
+	lw	0	7	val	// r7 = 0x5A5A
+	noop
+	nand	7	7	1	// T1 trigger: nand with regA == regB == 7 (several alignments)
+	nand	7	7	2
+	nand	7	7	3
+	add	0	0	0
+	nand	7	7	4
+	sw	0	1	out1
+	sw	0	2	out2
+	sw	0	3	out3
+	sw	0	4	out4
+	halt
+val	.fill	23130
+out1	.fill	0
+out2	.fill	0
+out3	.fill	0
+out4	.fill	0

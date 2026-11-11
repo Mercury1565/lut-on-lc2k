@@ -1,0 +1,4 @@
+Memory writeback output (hexadecimal : decimal : ascii)
+*0x00008 = 0x00000002 :           2
+Exit status:
+@@@ System halted on illegal instruction

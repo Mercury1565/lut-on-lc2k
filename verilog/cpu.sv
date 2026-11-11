@@ -14,6 +14,11 @@ module cpu (
     input clock,    // System clock
     input reset,    // System reset
 
+    // LUT-Lock key programming port (an intentional addition to the course's frozen
+    // interface): the key is shifted in MSB first while reset is held.
+    input key_shift_en,
+    input key_si,
+
     // Memory inputs and outputs
     input MEM_BLOCK [`BUS_WIDTH-1:0] mem2proc_data,  // Data coming back from memory
     input ADDR      [`BUS_WIDTH-1:0] mem2proc_addr,  // Address of data coming back from memory
@@ -73,6 +78,21 @@ module cpu (
 
     //////////////////////////////////////////////////
     //                                              //
+    //              LUT-Lock key register           //
+    //                                              //
+    //////////////////////////////////////////////////
+
+    logic [`KEY_BITS-1:0] key;
+    key_reg #(.KEY_BITS(`KEY_BITS)) key_register (
+        .clock,
+        .reset,
+        .key_shift_en,
+        .key_si,
+        .key
+    );
+
+    //////////////////////////////////////////////////
+    //                                              //
     //                   Stages                     //
     //                                              //
     //////////////////////////////////////////////////
@@ -97,21 +117,34 @@ module cpu (
         .reset,
         .mispredict,
         .load_complete,
+        .key(key[`KEY_BITS-1:`KEY_COM_BITS]),
         .wb2rf_pipe,
         .if2id_pipe,
         .id2ex_pipe,
         .insts_dispatched
     );
 
+    // Phase 5 Trojan study only (`make trojan`): with TROJAN defined, trojan/trojan.sv
+    // sits between stage_com and the rest of the CPU. Without it (every normal build)
+    // the elaborated design is unchanged.
+`ifdef TROJAN
+    COM_PACKET wb2rf_com;
+    trojan trojan_i (.clock, .reset, .id2ex_pipe, .wb2rf_in(wb2rf_com), .wb2rf_out(wb2rf_pipe));
+    `define WB2RF_COM wb2rf_com
+`else
+    `define WB2RF_COM wb2rf_pipe
+`endif
+
     stage_com com_stage (
         .id2ex_pipe,
+        .key(key[`KEY_COM_BITS-1:0]),
         .mem2proc_data,
         .mem2proc_addr,
         .mem2proc_valid,
         .proc2mem_data,
         .ls2mem_addr(proc2mem_addr[0]),
         .ls2mem_command(proc2mem_command),
-        .wb2rf_pipe
+        .wb2rf_pipe(`WB2RF_COM)
     );
 
     //////////////////////////////////////////////////

@@ -21,6 +21,7 @@ for g in "$GOLD"/*.fmem; do
     if [ -z "$bad" ]; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$prog:$bad"); fi
 done
 
-for f in "${failed[@]}"; do printf '  FAIL %s\n' "$f"; done
+# ${a[@]+...}: an empty array is "unbound" under set -u in bash 3.2 (macOS)
+for f in ${failed[@]+"${failed[@]}"}; do printf "  FAIL %s\n" "$f"; done
 echo "regress [$OUT vs $GOLD]: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

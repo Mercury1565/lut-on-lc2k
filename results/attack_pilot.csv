@@ -1,0 +1,13 @@
+circuit,gates,pis,pos,strategy,n_req,n_placed,key_bits,seed,status,dips,time_s,timeout_s,mem_mb,key_equivalent,key_bit_equal,key_hamming,depth_before,depth_after,adj_pairs,p1_source,vars,clauses
+c6288,2416,32,32,lutlock,24,24,96,1,solved,17,0.418,300.0,77.2,True,False,23,124,124,0,uniform,2637,8047
+c6288,2416,32,32,lutlock_fill,24,24,96,1,solved,14,0.601,300.0,77.3,True,False,18,124,124,0,uniform,4240,14032
+c6288,2416,32,32,lutlock,48,48,192,1,solved,17,0.475,300.0,77.2,True,False,46,124,124,0,uniform,3149,9873
+c6288,2416,32,32,lutlock_fill,48,48,192,1,solved,21,1.448,300.0,77.4,True,False,26,124,124,0,uniform,8661,30433
+c6288,2416,32,32,random,24,24,96,1,solved,15,42.733,300.0,67.1,True,False,12,124,125,0,uniform,14537,45222
+c6288,2416,32,32,random,24,24,96,2,solved,18,69.404,300.0,67.2,True,False,17,124,127,0,uniform,14374,45686
+c6288,2416,32,32,random,48,48,192,1,solved,17,46.039,300.0,72.6,True,False,23,124,127,1,uniform,22983,73540
+c6288,2416,32,32,random,48,48,192,2,solved,27,63.94,300.0,74.2,True,False,36,124,129,2,uniform,31459,102241
+c6288,2416,32,32,random,24,24,96,3,solved,14,52.454,300.0,70.4,True,False,20,124,130,2,uniform,10461,32937
+c6288,2416,32,32,random,48,48,192,3,solved,19,56.763,300.0,75.8,True,False,45,124,133,4,uniform,22635,73208
+c6288,2416,32,32,lutlock_wide,24,24,96,1,solved,11,71.849,300.0,77.7,True,False,14,124,124,0,uniform,13691,41120
+c6288,2416,32,32,lutlock_wide,48,48,192,1,solved,24,228.56,300.0,106.3,True,False,21,124,124,0,uniform,29425,91185

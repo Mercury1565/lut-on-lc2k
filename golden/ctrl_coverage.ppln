@@ -1,0 +1,37 @@
+Cycle  |PC/IF|   IF/ID                                                         |        ID/EX        |        Reg WB         | MEM Bus
+     0 |    0|    -:-                                                          |          ,          |           ,           |
+     1 |    4|    0:  lw 0 1 00020,  lw 0 2 00021, add 1 2 00003, add 3 3 00004|          ,          |           ,           |
+     2 |    4|    1:  lw 0 1 00020,  lw 0 2 00021, add 1 2 00003, add 3 3 00004|          ,    0:  lw|           ,r1=1       | LOAD  [   20]
+     3 |    4|    2:  lw 0 1 00020,  lw 0 2 00021, add 1 2 00003, add 3 3 00004|          ,    1:  lw|           ,r2=2       | LOAD  [   20]
+     4 |    4|    3:  lw 0 1 00020,  lw 0 2 00021, add 1 2 00003, add 3 3 00004|    2: add,          |r3=3       ,           |
+     5 |    8|    4: nor 1 3 00005,nand 1 2 00006,nand 2 1 00006,addi 6 6 00007|    3: add,          |r4=6       ,           |
+     6 |    8|    6: nor 1 3 00005,nand 1 2 00006,nand 2 1 00006,addi 6 6 00007|    4: nor,    5:nand|r5=FFFFFFFC,r6=FFFFFFFF|
+     7 |    8|    7: nor 1 3 00005,nand 1 2 00006,nand 2 1 00006,addi 6 6 00007|    6:nand,          |r6=FFFFFFFF,           |
+     8 |    C|    8:addi 0 8 00064,  sw 0 3 00023, add 4 5 00009,  sw 0 4 00024|    7:addi,          |r6=6       ,           |
+     9 |    C|    A:addi 0 8 00064,  sw 0 3 00023, add 4 5 00009,  sw 0 4 00024|    8:addi,    9:  sw|r8=64      ,           | STORE [   23] = 3
+    10 |   10|    C:  lw 0 A 00024, beq 1 2 00011,  sw 0 A 00025,  lw 0 B 00022|    A: add,    B:  sw|r9=2       ,           | STORE [   24] = 6
+    11 |   10|    E:  lw 0 A 00024, beq 1 2 00011,  sw 0 A 00025,  lw 0 B 00022|    D: beq,    C:  lw|           ,rA=6       | LOAD  [   24]
+    12 |   10|    F:  lw 0 A 00024, beq 1 2 00011,  sw 0 A 00025,  lw 0 B 00022|          ,    E:  sw|           ,           | STORE [   25] = 6
+    13 |   14|   10:jalr B C 00000,  sw 0 0 00026,jalr D D 00000,  sw 0 D 00026|          ,    F:  lw|           ,rB=12      | LOAD  [   20]
+    14 |   14|   11:jalr B C 00000,  sw 0 0 00026,jalr D D 00000,  sw 0 D 00026|   10:jalr,          |rC=11      ,           |
+    15 |   12|    -:-                                                          |          ,          |           ,           |
+    16 |   14|   12:jalr B C 00000,  sw 0 0 00026,jalr D D 00000,  sw 0 D 00026|          ,          |           ,           |
+    17 |   14|   13:jalr B C 00000,  sw 0 0 00026,jalr D D 00000,  sw 0 D 00026|   12:jalr,          |rD=13      ,           |
+    18 |   13|    -:-                                                          |          ,          |           ,           |
+    19 |   14|   13:jalr B C 00000,  sw 0 0 00026,jalr D D 00000,  sw 0 D 00026|          ,          |           ,           |
+    20 |   18|   14: add 0 0 0000E, add E 1 0000E, beq E 2 00001, beq 0 0 FFFFD|          ,   13:  sw|           ,           | STORE [   26] = 13
+    21 |   18|   15: add 0 0 0000E, add E 1 0000E, beq E 2 00001, beq 0 0 FFFFD|   14: add,          |rE=0       ,           |
+    22 |   18|   16: add 0 0 0000E, add E 1 0000E, beq E 2 00001, beq 0 0 FFFFD|   15: add,          |rE=1       ,           |
+    23 |   1C|   18: beq 0 0 00001,halt 0 0 00000,  sw 0 E 00027,noop 0 0 00000|   16: beq,   17: beq|           ,           |
+    24 |   15|    -:-                                                          |          ,          |           ,           |
+    25 |   18|   15: add 0 0 0000E, add E 1 0000E, beq E 2 00001, beq 0 0 FFFFD|          ,          |           ,           |
+    26 |   18|   16: add 0 0 0000E, add E 1 0000E, beq E 2 00001, beq 0 0 FFFFD|   15: add,          |rE=2       ,           |
+    27 |   1C|   18: beq 0 0 00001,halt 0 0 00000,  sw 0 E 00027,noop 0 0 00000|   16: beq,   17: beq|           ,           |
+    28 |   18|    -:-                                                          |          ,          |           ,           |
+    29 |   1C|   18: beq 0 0 00001,halt 0 0 00000,  sw 0 E 00027,noop 0 0 00000|          ,          |           ,           |
+    30 |   1C|   1A: beq 0 0 00001,halt 0 0 00000,  sw 0 E 00027,noop 0 0 00000|   18: beq,   19:halt|           ,           |
+    31 |   1A|    -:-                                                          |          ,          |           ,           |
+    32 |   1C|   1A: beq 0 0 00001,halt 0 0 00000,  sw 0 E 00027,noop 0 0 00000|          ,          |           ,           |
+    33 |   20|   1C: nor 0 0 0000F,  sw 0 F 00028,halt 0 0 00000,halt 0 0 00000|   1B:noop,   1A:  sw|           ,           | STORE [   27] = 2
+    34 |   20|   1D: nor 0 0 0000F,  sw 0 F 00028,halt 0 0 00000,halt 0 0 00000|   1C: nor,          |rF=FFFFFFFF,           |
+    35 |   20|   1F: nor 0 0 0000F,  sw 0 F 00028,halt 0 0 00000,halt 0 0 00000|   1E:halt,   1D:  sw|           ,           | STORE [   28] = FFFFFFFF

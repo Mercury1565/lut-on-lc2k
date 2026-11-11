@@ -186,11 +186,13 @@ The locked netlist must **never** be re-synthesized with the key as a constant. 
 4. If CAEN is available, cross-check 3 programs' `.wb/.fmem` against VCS. This proves Verilator gives the same results as the official simulator.
 
 ### Phase 1: Control refactor, no locking (exit: `make regress` bit-identical, including `.ppln` and `.cpi`)
+**Done 2026-11-09** (see `docs/PROGRESS.md`).
 5. Changes #6–#12. The refactor must be **cycle-exact**: same CPI and identical `.ppln`.
 6. **Lint gate:** `grep -nE 'LC2K_(ADD|NOR|LW|SW|BEQ|JALR|HALT|NOOP|ADDI|NAND)' verilog/*.sv` must match only `decoder.sv` (plus the debug-only opcode passthrough). Make it a `make check-ctrl` target.
 7. Add the 2 directed tests (#19). Regenerate their golden outputs from the **baseline tag** (`git worktree` on `baseline`), not from the refactored design.
 
 ### Phase 2: Gate-level drop-in (exit: `make regress.gate` bit-identical)
+**Done 2026-11-09** (see `docs/PROGRESS.md`). The build is `build/gate.simv`. `yosys/synth.sh` replaced `synth_block.ys`. Formal `make equiv-gate` was added.
 8. `yosys/synth_block.ys` for `ctrl_id` and `ctrl_com`. The `vsim.gate` build swaps in the netlists.
 9. Record baseline metrics for each block: gate count by type, logic depth, #PI, #PO. These become the overhead denominators.
 
@@ -225,7 +227,7 @@ The locked netlist must **never** be re-synthesized with the key as a constant. 
 
 ## 6. How it is demonstrated
 
-### 6.1 Correctness ladder (each rung bit-identical to `golden/` on all 35 programs: `.wb`, `.fmem`, `.cpi`, `.ppln`)
+### 6.1 Correctness ladder (each rung bit-identical to `golden/` on all 36 programs (33 + `illegal_op`, `trojan_trigger`, `ctrl_coverage`): `.wb`, `.fmem`, `.cpi`, `.ppln`)
 `baseline RTL` → `refactored RTL` → `gate-level ctrl blocks` → `locked + correct key`.
 
 Because the comparison is cycle-exact, any accidental behaviour change shows up. Locking adds no cycles, only combinational delay.
@@ -257,7 +259,7 @@ Per block, before and after: cell count (with LUT2 ≈ 3 MUX2-equivalents and LU
 
 ### 6.7 One-command demo
 `make demo` runs:
-- the regression with the correct key (PASS 35/35),
+- the regression with the correct key (PASS 36/36),
 - no key (FAIL),
 - 3 random keys (FAIL plus the failure class),
 - the formal check (UNSAT),
@@ -275,17 +277,18 @@ It prints a summary table. The full grid is `make attack` (hours).
 ---
 
 ## 8. Risks and gotchas checklist
-- [ ] Golden outputs generated **before** any edit, from the tagged baseline.
-- [ ] Refactor is cycle-exact (`.ppln` diff empty), not just architecturally equal.
-- [ ] No opcode compare outside `decoder` (`make check-ctrl`).
-- [ ] LUT bit order identical across Verilog, numpy and `.bench` (unit test).
-- [ ] Locked netlist is never synthesized with a constant key.
-- [ ] `key_reg` resets to 0, never to the key.
-- [ ] Signal probability for the CPU comes from workload traces, not uniform vectors.
-- [ ] A SAT attack "success" is checked by equivalence, not key equality.
-- [ ] Decoder-only security numbers are not presented as meaningful (4 inputs).
-- [ ] The raw instruction-bit bypass is reported, not omitted.
-- [ ] Timeouts (200k cycles) in wrong-key runs are classified as failures, not crashes.
+(Ticked items are done; the evidence is in `docs/PROGRESS.md`.)
+- [x] Golden outputs generated **before** any edit, from the tagged baseline.
+- [x] Refactor is cycle-exact (`.ppln` diff empty), not just architecturally equal.
+- [x] No opcode compare outside `decoder` (`make check-ctrl`).
+- [x] LUT bit order identical across Verilog, numpy and `.bench` (unit test).
+- [x] Locked netlist is never synthesized with a constant key.
+- [x] `key_reg` resets to 0, never to the key.
+- [x] Signal probability for the CPU comes from workload traces, not uniform vectors.
+- [x] A SAT attack "success" is checked by equivalence, not key equality.
+- [x] Decoder-only security numbers are not presented as meaningful (4 inputs).
+- [x] The raw instruction-bit bypass is reported, not omitted.
+- [x] Timeouts (200k cycles) in wrong-key runs are classified as failures, not crashes.
 - [ ] `470synth.tcl` defects are fixed (or noted) if CAEN DC numbers are ever wanted.
 
 ## 9. Verification summary (what "done" means)

@@ -3,35 +3,18 @@
 //   Modulename :  stage_com.sv                                 //
 //                                                              //
 //  Description :  Commit (COM) stage of the pipeline:          //
-//                 Update PC, registers, and memory             //
+//                 Update PC, registers, and memory.            //
+//                 Datapath only (ALUs, branch targets,         //
+//                 addresses, write data); all control comes    //
+//                 from ctrl_com.sv, driven by CTRL bits.       //
 //                                                              //
 //////////////////////////////////////////////////////////////////
 
 `include "sys_defs.svh"
 
-// This module is purely combinational
-module alu (
-    input LC2K_OPCODE opcode,
-    input WORD        valA,
-    input WORD        valB,
-    input ADDR        offset,
-    output logic      eq,
-    output WORD       result
-);
-
-    assign eq = valA == valB;
-    always_comb begin
-        case (opcode)
-            LC2K_ADD:   result = valA + valB;
-            LC2K_NOR:   result = ~(valA | valB);
-            LC2K_NAND:  result = ~(valA & valB);
-            default:    result = valA + signed'(offset);
-        endcase
-    end
-endmodule // alu
-
 module stage_com (
     input   ID_PACKET id2ex_pipe,
+    input   [`KEY_COM_BITS-1:0] key,    // LUT-Lock key slice for ctrl_com
 
     // Memory inputs and outputs
     input MEM_BLOCK [`BUS_WIDTH-1:0] mem2proc_data,  // Data coming back from memory
@@ -51,11 +34,10 @@ module stage_com (
     ////////////////////////////////////////////////
 
     logic [1:0] eq;
-    logic [1:0] mispredict;
     ADDR  [1:0] branch_target;
     WORD  [1:0] result;
     alu alus [1:0] (
-        .opcode(id2ex_pipe.opcode),
+        .alu_op({id2ex_pipe.ctrl[1].alu_op, id2ex_pipe.ctrl[0].alu_op}),
         .valA(id2ex_pipe.valA),
         .valB(id2ex_pipe.valB),
         .offset(id2ex_pipe.offset),
@@ -64,18 +46,14 @@ module stage_com (
     );
 
     generate
-    for (i = 0; i <= 1; ++i) begin : branch_determine
-        assign branch_target[i] = 
-            id2ex_pipe.opcode[i] == LC2K_JALR
+    for (i = 0; i <= 1; ++i) begin : branch_target_calc
+        assign branch_target[i] =
+            id2ex_pipe.ctrl[i].is_jalr
             ? ((id2ex_pipe.regA[i] == id2ex_pipe.regB[i])
                 ? (id2ex_pipe.pc[i] + 1) : id2ex_pipe.valA[i][19:0])
             : (id2ex_pipe.pred_taken[i]
                 ? (id2ex_pipe.pc[i] + 1)
                 : (id2ex_pipe.pc[i] + id2ex_pipe.offset[i] + 1));
-        assign mispredict[i] = id2ex_pipe.valid[i]
-            && (id2ex_pipe.opcode[i] == LC2K_JALR
-                || (id2ex_pipe.opcode[i] == LC2K_BEQ
-                    && (id2ex_pipe.pred_taken[i] != eq[i])));
     end
     endgenerate
 
@@ -83,79 +61,70 @@ module stage_com (
     //                 MEM Stage                  //
     ////////////////////////////////////////////////
 
-    logic load_complete;
     WORD load_data;
     logic [1:0] block_offset;
 
-    assign ls2mem_command 
-        = (id2ex_pipe.valid[1] && id2ex_pipe.opcode[1] == LC2K_LW) ? MEM_LOAD
-        : (id2ex_pipe.valid[1] && id2ex_pipe.opcode[1] == LC2K_SW) ? MEM_STORE
-        : MEM_NONE;
     assign ls2mem_addr[19:2] = result[1][19:2];
-    assign ls2mem_addr[1:0] = id2ex_pipe.opcode[1] == LC2K_SW ? result[1][1:0] : '0;
+    assign ls2mem_addr[1:0] = id2ex_pipe.ctrl[1].is_store ? result[1][1:0] : '0;
     assign block_offset = result[1][1:0];
     assign load_data = mem2proc_data[0][block_offset];
     assign proc2mem_data = id2ex_pipe.valB[1];
 
-    assign load_complete = !id2ex_pipe.valid[1] || id2ex_pipe.opcode[1] != LC2K_LW
-        || (id2ex_pipe.valid[1] && id2ex_pipe.opcode[1] == LC2K_LW
-        && mem2proc_valid[0] && mem2proc_addr[0] == ls2mem_addr);
+    ////////////////////////////////////////////////
+    //       Commit control (LUT-Lock target)     //
+    ////////////////////////////////////////////////
 
-    // Don't commit if waiting on load
-    // BEQ in slot 0 only invalidates i1 if it's not a memory op
-    assign wb2rf_pipe.valid[0] = load_complete && id2ex_pipe.valid[0];
-    assign wb2rf_pipe.valid[1] = load_complete && id2ex_pipe.valid[1] && 
-        (id2ex_pipe.opcode[1] == LC2K_LW || id2ex_pipe.opcode[1] == LC2K_SW || !mispredict[0]);
-    assign wb2rf_pipe.valid[2] = `FALSE;
+    logic       wd0_jalr, wd1_jalr, wd1_load;
+    logic [1:0] redirect;
 
-    always_comb begin
-        if (ls2mem_command != MEM_NONE && result[1][31:20] != '0) begin
-            wb2rf_pipe.error_status = MEM_ACCESS_FAULT;
-        end else if ((id2ex_pipe.valid[0] && id2ex_pipe.opcode[0] > LC2K_NAND)
-                || (id2ex_pipe.valid[1] && id2ex_pipe.opcode[1] > LC2K_NAND)) begin
-            wb2rf_pipe.error_status = ILLEGAL_INST;
-        end else if (load_complete && ((id2ex_pipe.valid[0] && id2ex_pipe.opcode[0] == LC2K_HALT)
-                || (id2ex_pipe.valid[1] && !mispredict[0] && id2ex_pipe.opcode[1] == LC2K_HALT))) begin
-            wb2rf_pipe.error_status = HALTED;
-        end else begin
-            wb2rf_pipe.error_status = NO_ERROR;
-        end
-    end
+    ctrl_com com_ctrl (
+        .ctrl          (id2ex_pipe.ctrl),
+        .valid         (id2ex_pipe.valid),
+        .pred_taken    (id2ex_pipe.pred_taken),
+        .eq            (eq),
+        .mem_valid     (mem2proc_valid[0]),
+        .addr_match    (mem2proc_addr[0] == ls2mem_addr),
+        .addr_fault    (result[1][31:20] != '0),
+        .key           (key),
+        .ls2mem_command(ls2mem_command),
+        /* verilator lint_off PINCONNECTEMPTY */
+        .load_complete (),               // only used inside ctrl_com (cpu.sv uses wb2rf_pipe.valid[1])
+        /* verilator lint_on PINCONNECTEMPTY */
+        .commit_valid  (wb2rf_pipe.valid),
+        .wr_en         (wb2rf_pipe.wr_en),
+        .wd0_jalr      (wd0_jalr),
+        .wd1_jalr      (wd1_jalr),
+        .wd1_load      (wd1_load),
+        .mispredict    (wb2rf_pipe.mispredict),
+        .redirect      (redirect),
+        .error_status  (wb2rf_pipe.error_status)
+    );
 
     ////////////////////////////////////////////////
     //                  WB Stage                  //
     ////////////////////////////////////////////////
 
     generate
-    for (i = 0; i <= 1; ++i) begin : write_enable
-        assign wb2rf_pipe.wr_en[i] = wb2rf_pipe.valid[i]
-            && (id2ex_pipe.opcode[i] == LC2K_ADD
-            || id2ex_pipe.opcode[i] == LC2K_NOR
-            || id2ex_pipe.opcode[i] == LC2K_LW
-            || id2ex_pipe.opcode[i] == LC2K_JALR
-            || id2ex_pipe.opcode[i] == LC2K_ADDI
-            || id2ex_pipe.opcode[i] == LC2K_NAND);
+    for (i = 0; i <= 1; ++i) begin : write_dest
         assign wb2rf_pipe.destReg[i] = id2ex_pipe.destReg[i];
     end
     endgenerate
 
-    assign wb2rf_pipe.write_data[0] = 
-        id2ex_pipe.opcode[0] == LC2K_JALR ? {12'b0, id2ex_pipe.pc[0] + 1}
+    assign wb2rf_pipe.write_data[0] =
+        wd0_jalr ? {12'b0, id2ex_pipe.pc[0] + 1}
         : result[0];
-    assign wb2rf_pipe.write_data[1] = 
-        id2ex_pipe.opcode[1] == LC2K_JALR ? {12'b0, id2ex_pipe.pc[1] + 1}
-        : id2ex_pipe.opcode[1] == LC2K_LW ? load_data
+    assign wb2rf_pipe.write_data[1] =
+        wd1_jalr ? {12'b0, id2ex_pipe.pc[1] + 1}
+        : wd1_load ? load_data
         : result[1];
 
+    // Redirect target (don't care when not mispredicting, as in the baseline)
     always_comb begin
-        if (wb2rf_pipe.valid[0] && mispredict[0]) begin
-            wb2rf_pipe.mispredict = `TRUE;
+        if (redirect[0]) begin
             wb2rf_pipe.next_pc = branch_target[0];
-        end else if (wb2rf_pipe.valid[1] && mispredict[1]) begin
-            wb2rf_pipe.mispredict = `TRUE;
+        end else if (redirect[1]) begin
             wb2rf_pipe.next_pc = branch_target[1];
         end else begin
-            wb2rf_pipe.mispredict = `FALSE;
             wb2rf_pipe.next_pc = 'x;
         end
     end

@@ -1,0 +1,9 @@
+	lw	0	1	one	// r1 = 1
+	add	1	1	2	// r2 = 2
+	sw	0	2	res	// mem[res] = 2 (must commit before the fault)
+	noop
+	.fill	-1610612736	// 0xA0000000: opcode 0xA is not an LC2K opcode
+	add	2	2	3	// must not commit
+	halt
+one	.fill	1
+res	.fill	0

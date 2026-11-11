@@ -3,8 +3,9 @@
 //   Modulename :  stage_id.sv                                         //
 //                                                                     //
 //  Description :  instruction decode (ID) stage of the pipeline;      //
-//                 decode the instruction fetch register operands, and //
-//                 compute immediate operand (if applicable)           //
+//                 select the two instructions, read registers, and    //
+//                 register the ID/EX packet. Decode/issue control     //
+//                 lives in ctrl_id.sv.                                //
 //                                                                     //
 /////////////////////////////////////////////////////////////////////////
 
@@ -15,6 +16,7 @@ module stage_id (
     input   reset,          // system reset
     input   mispredict,
     input   load_complete,
+    input   [`KEY_ID_BITS-1:0] key,     // LUT-Lock key slice for ctrl_id
 
     input COM_PACKET    wb2rf_pipe,
 
@@ -31,72 +33,43 @@ module stage_id (
     logic [`CACHE_BLOCK_OFFSET_BITS-1:0] line_buf_offset;
     assign line_buf_offset = if2id_pipe.pc[`CACHE_BLOCK_OFFSET_BITS-1:0];
 
-    logic [1:0] regB_is_dest;
-    logic [1:0] dest_is_dest;
-    logic [1:0] reads_2_regs;
-    logic [1:0] reads_regA;
-    logic [1:0] accs_mem;
+    REG_IDX [1:0] dest_field;
 
     genvar i;
     generate
-    for (i = 0; i <= 1; ++i) begin : inst_decode
+    for (i = 0; i <= 1; ++i) begin : inst_select
         assign next_id2ex_pipe.pc[i] = if2id_pipe.pc + i;
         assign next_id2ex_pipe.pred_taken[i] = if2id_pipe.pred_taken[i];
         assign next_id2ex_pipe.opcode[i] = insts[i+line_buf_offset].opcode;
         assign next_id2ex_pipe.regA[i] = insts[i+line_buf_offset].regA;
         assign next_id2ex_pipe.regB[i] = insts[i+line_buf_offset].regB;
         assign next_id2ex_pipe.offset[i] = insts[i+line_buf_offset].arg2.i.offset;
-        // ADD, NOR, SW, BEQ, NAND read 2 regs
-        // LW, JALR, ADDI read just regA
-        assign regB_is_dest[i]
-            = (next_id2ex_pipe.opcode[i] == LC2K_LW
-            || next_id2ex_pipe.opcode[i] == LC2K_JALR
-            || next_id2ex_pipe.opcode[i] == LC2K_ADDI);
-        assign reads_2_regs[i]
-            = (next_id2ex_pipe.opcode[i] == LC2K_ADD
-            || next_id2ex_pipe.opcode[i] == LC2K_NOR
-            || next_id2ex_pipe.opcode[i] == LC2K_SW
-            || next_id2ex_pipe.opcode[i] == LC2K_BEQ
-            || next_id2ex_pipe.opcode[i] == LC2K_NAND);
-        assign accs_mem[i]
-            = (next_id2ex_pipe.opcode[i] == LC2K_LW
-            || next_id2ex_pipe.opcode[i] == LC2K_SW);
-        assign reads_regA[i] = reads_2_regs[i] || regB_is_dest[i];
-        assign dest_is_dest[i] = reads_2_regs[i]
-            && next_id2ex_pipe.opcode[i] != LC2K_SW
-            && next_id2ex_pipe.opcode[i] != LC2K_BEQ;
-        assign next_id2ex_pipe.destReg[i]
-            = regB_is_dest[i]
-            ? insts[i+line_buf_offset].regB
-            : insts[i+line_buf_offset].arg2.r.destReg;
+        assign dest_field[i] = insts[i+line_buf_offset].arg2.r.destReg;
     end
     endgenerate
 
-    // Validity/issue logic is tricky.
-    logic RAW, WAW; // No need to do WAR here, but the uOpQ will need it
-    assign RAW = (dest_is_dest[0] || regB_is_dest[0])
-        && ((reads_regA[1] && next_id2ex_pipe.regA[1] == next_id2ex_pipe.destReg[0])
-        || (reads_2_regs[1] && next_id2ex_pipe.regB[1] == next_id2ex_pipe.destReg[0]));
-    assign WAW = (dest_is_dest[0] || regB_is_dest[0]) && (dest_is_dest[1] || regB_is_dest[1])
-        && next_id2ex_pipe.destReg[0] == next_id2ex_pipe.destReg[1];
-
-    // LS unit always uses entry/slot 1 of id2ex_pipe. Do actual switch in ff block
-    // An issued branch doesn't invalidate the result of another issued memory op.
-    // If a branch is issued with another non-memory op, inst 0 will go first
+    // All decode and issue control (LUT-Lock target)
     logic swizzle;
-    assign swizzle = accs_mem[0];
-    assign next_id2ex_pipe.valid[0] = !mispredict && if2id_pipe.valid;
-    assign next_id2ex_pipe.valid[1] = !mispredict && next_id2ex_pipe.opcode[0] != LC2K_HALT
-        && ((next_id2ex_pipe.opcode[0] != LC2K_BEQ && next_id2ex_pipe.opcode[0] != LC2K_JALR)
-            || !accs_mem[1]) 
-        && if2id_pipe.valid && !RAW && !WAW
-        && !(accs_mem[0] && accs_mem[1])
-        && (line_buf_offset + 1) < `CACHE_BLOCK_SIZE_IN_WORDS;
-
-    assign insts_dispatched = 
-        (!load_complete && id2ex_pipe.valid[1] && id2ex_pipe.opcode[1] == LC2K_LW) ? 2'd0 : 
-        (next_id2ex_pipe.valid == 2'b00) ? 2'd0 :
-        (next_id2ex_pipe.valid == 2'b11) ? 2'd2 : 2'd1;
+    logic stall;
+    ctrl_id id_ctrl (
+        .opcode          (next_id2ex_pipe.opcode),
+        .regA            (next_id2ex_pipe.regA),
+        .regB            (next_id2ex_pipe.regB),
+        .dest_field      (dest_field),
+        .line_buf_offset (line_buf_offset),
+        .if_valid        (if2id_pipe.valid),
+        .mispredict      (mispredict),
+        .load_complete   (load_complete),
+        .ex_valid1       (id2ex_pipe.valid[1]),
+        .ex_is_load1     (id2ex_pipe.ctrl[1].is_load),
+        .key             (key),
+        .ctrl            (next_id2ex_pipe.ctrl),
+        .destReg         (next_id2ex_pipe.destReg),
+        .valid           (next_id2ex_pipe.valid),
+        .swizzle         (swizzle),
+        .stall           (stall),
+        .insts_dispatched(insts_dispatched)
+    );
 
     // Instantiate the register file
     regfile regs (
@@ -113,11 +86,12 @@ module stage_id (
     always_ff @(posedge clock) begin
         if (reset) begin
             id2ex_pipe <= '0;
-        end else if (load_complete || !id2ex_pipe.valid[1] || id2ex_pipe.opcode[1] != LC2K_LW) begin
+        end else if (!stall) begin
             if (swizzle) begin
                 id2ex_pipe.valid      <= {next_id2ex_pipe.valid[0],       next_id2ex_pipe.valid[1]};
                 id2ex_pipe.pred_taken <= {next_id2ex_pipe.pred_taken[0],  next_id2ex_pipe.pred_taken[1]};
                 id2ex_pipe.opcode     <= {next_id2ex_pipe.opcode[0],      next_id2ex_pipe.opcode[1]};
+                id2ex_pipe.ctrl       <= {next_id2ex_pipe.ctrl[0],        next_id2ex_pipe.ctrl[1]};
                 id2ex_pipe.pc         <= {next_id2ex_pipe.pc[0],          next_id2ex_pipe.pc[1]};
                 id2ex_pipe.regA       <= {next_id2ex_pipe.regA[0],        next_id2ex_pipe.regA[1]};
                 id2ex_pipe.regB       <= {next_id2ex_pipe.regB[0],        next_id2ex_pipe.regB[1]};
