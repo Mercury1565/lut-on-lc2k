@@ -1,6 +1,7 @@
 # LUT-Lock on LC2K: progress log
 
 This is the running record of what has been done, how it was checked, and how each step serves the goal in `lut-lock.pdf`.
+- **New to the project? Start with [`LUT_LOCK_EXPLAINED.md`](LUT_LOCK_EXPLAINED.md)**: a plain-language guide to the whole project, its experiments and results.
 - The plan is in `docs/LUT_LOCK_WALKTHROUGH.md` (§5 lists the phases and their exit gates).
 - Newest phase first.
 
@@ -12,11 +13,93 @@ This is the running record of what has been done, how it was checked, and how ea
 | 2 | Gate-level drop-in of the ctrl blocks | ✅ done (2026-11-09) | e4dc162 (branch `phase2-gate-dropin`) |
 | 3 | LUT/key hardware + locking tool | ✅ done (2026-11-09) | branch `phase3-locking` |
 | 4 | SAT-attack security evaluation | ✅ done (2026-11-10) | branch `phase4-sat-attack` |
-| 5 | Wrong-key study + Trojans + `make demo` | not started | |
+| 5 | Wrong-key study + Trojans + `make demo` | ✅ done (2026-11-10) | branch `phase4-sat-attack` |
 
 Git tags:
 - `baseline` = 1f02519, the pristine course starter.
 - `phase0` = c138b26, the same RTL plus the working toolchain. All golden outputs come from the `phase0` RTL.
+
+---
+
+## Phase 5: wrong-key study, Trojan study, `make demo` (2026-11-10)
+
+### Goal, and how it serves the PDF
+PDF step 3 (second half): **wrong keys fail**. Measured on all 36 programs, with the corruption also measured at block level, and not just asserted. PDF step 5: **Trojans** on the unlocked CPU, and what an attacker holding only the locked netlist can and cannot do. Walkthrough §6.3–6.5 and §6.7.
+
+### What was built
+| File | What |
+|---|---|
+| `tools/lutlock/wrongkey.py` (`make wrongkey`) | The unprogrammed chip, N random keys (all 36 programs plus block output Hamming distance on 2^16 uniform vectors and on the workload traces), and every single-LUT-wrong key, classified as equivalent (SAT miter), caught or silent. It rebuilds each block from `lock.json` and refuses to run if the rebuild does not reproduce `key.hex`. → `results/wrongkey.{md,csv}` |
+| `trojan/trojan.sv`, `trojan/beq_bomb.lc2k` | Trojans T1, T1B and T2, plus a time-bomb trigger program (80k instructions, 72k committed BEQs). Both live **outside `verilog/` and `programs/`**, so synthesis, lint, `check-ctrl`, the 36-program contract and the lock's workload traces never see them. |
+| `verilog/cpu.sv` | With `-DTROJAN` only, `trojan` sits between `stage_com` and the rest of the CPU. Without it the elaborated design is unchanged (all regressions below). |
+| `test/cpu_test.sv` | `+NOVCD` skips the waveform dump (bulk runs: a looping wrong-key run wrote ~600 MB of VCD). Default behaviour unchanged. |
+| `tools/lutlock/trojan_probe.py` | The netlist probe: for every block output (the signal a Trojan would tap) and every net, SAT decides whether the net computes it **for every key**; also under the correct key and one random key, on the unlocked netlist, the support of each signal, and an attacker-built comparator proven equal to it. `--coverage` sweeps placements. |
+| `tools/lutlock/trojan.py` (`make trojan`) | Stealth (36 programs vs golden) and triggering (`trojan_trigger`, `beq_bomb` vs the clean CPU) for T1/T1B/T2, on the RTL CPU and on the locked CPU with the correct key, plus the probe. → `results/trojan.md` |
+| `tools/lutlock/demo.py` (`make demo`) | §6.7 one-command demo (≈ 20 s). → `results/demo.md` |
+| `Makefile` | `wrongkey`, `trojan`, `demo`, and the `build/trojan_<T>.simv` / `build/trojan_locked_<T>.simv` rules (Verilator only). |
+| `tools/lutlock/tests/test_trojan_probe.py` | 3 tests on c17: every output is located in the unlocked netlist; a single LUT hides only outputs inside its cone, and fixing the correct key brings them back; support and comparator. |
+
+### Result 1: wrong keys (`make wrongkey WRONGKEY_JOBS=8`, 1000 keys, ≈ 10 min)
+- **Correct key:** 36/36. **Unprogrammed chip (zero key):** 0/36, every program fails with a memory fault.
+- **1000 random keys:** 1000/1000 fail **all 36** programs. Classes over 36,000 runs: mem-fault 61.2 %, illegal 21.2 %, timeout 10.1 %, halt-wrong 7.5 %, aborted 8 runs.
+- **Block corruption under random keys** (bits wrong / vectors with ≥ 1 wrong output): ctrl_id 2.3 % / 57.5 % on uniform vectors, 3.8 % / 64.7 % on the workload; ctrl_com 6.1 % / 70.5 % uniform, 8.6 % / 81.5 % workload. A small fraction of output bits wrong is enough: a pipeline control error is fatal within a few cycles.
+- **Single-LUT-wrong keys (180):** 167 caught (92.8 %), 2 equivalent (1.1 %, proven by the miter, not failures), **11 silent (6.1 %)**. Every silent configuration is wrong on 0.000 % of the traced workload cycles. Seven of them are on ctrl_com LUT 0 (an ANDNOT whose output is 1 on every traced cycle). That is the corruptibility vs SAT-resistance tension the PDF names: gates picked for skewed probability (rule 2) are the ones a near-miss key gets wrong unnoticed.
+
+### Result 2: Trojans in simulation (`make trojan`)
+| Trojan | CPU | stealth (36 programs vs golden) | trigger |
+|---|---|---|---|
+| T1 (decoder output) | RTL / locked + correct key | 35/36: only the directed test `trojan_trigger` differs | fires: the stored nand results read 0xffffa5a4 instead of 0xffffa5a5 |
+| T1B (raw opcode bits) | RTL / locked + correct key | 35/36: same | fires, identically |
+| T2 (2^16 BEQs → HALTED) | RTL / locked + correct key | **36/36** (no program reaches 65,536 BEQs) | `beq_bomb` halts after 72,822 instead of 80,005 instructions |
+
+A Trojan built with knowledge of the design works on the locked chip too. Locking does not *disable* Trojans. What it can do is stop a foundry from **finding** the net a targeted trigger needs. That is what the probe measures.
+
+### Result 3: what the foundry can locate (netlist probe)
+- **Deployed lock (`lutlock_wide`, 8 + 4 LUTs): every signal the Trojans use is still locatable.** `ctrl[0].alu_op[1:0]`, `ctrl[0].is_beq` and `ctrl[1].is_beq` (ctrl_id) and `commit_valid[1:0]` (ctrl_com) are each computed by a block output net **for every key**. Overall, 34 of 38 ctrl_id outputs and 10 of 15 ctrl_com outputs are locatable. The LUTs hide only `valid[1]`, `stall`, `insts_dispatched[1:0]`, `wd0_jalr`, `wd1_jalr`, `wd1_load` and `error_status[1:0]`. The walkthrough expected "0 key-independent matches inside the control cone". For the deployed lock that is **false**, and it is reported as such.
+- **Why:** `lutlock_wide` concentrates the LUTs in the widest output cone (the choice that made c6288 hard in Phase 4), so the decoder output bits lie outside every LUT's cone. Placement sweep (in-memory locks, same seed and traces):
+
+| block | LUTs | lutlock_wide | lutlock | lutlock_fill | random |
+|---|---|---|---|---|---|
+| ctrl_id | 8 | 4/38 hidden, 0/4 Trojan signals | 13/38, 2/4 | 13/38, 2/4 | 21/38, 1/4 |
+| ctrl_id | 34 (capacity) | 33/38, 4/4 | 35/38, 4/4 | 35/38, 4/4 | 32/38, 4/4 |
+| ctrl_com | 4 | 5/15, 0/2 | 15/15, 2/2 | 15/15, 2/2 | 12/15, 1/2 |
+| ctrl_com | 13 (capacity) | 15/15, 2/2 | 15/15, 2/2 | 15/15, 2/2 | 14/15, 2/2 |
+
+  Hiding outputs from a structural search needs LUTs spread over many cones. Phase 4's SAT resistance on c6288 needed them concentrated. At these block sizes, hiding everything means filling the blocks to capacity.
+- **Two limits that hold whatever the placement:**
+  1. **Bypass (threat model §2.4, the PDF's "Mostly").** Each Trojan signal's support is key-free: `alu_op` and `is_beq` depend only on the 4 raw opcode bits of their slot, which `stage_id` takes straight from the IF line buffer (`insts[i+line_buf_offset].opcode`, ultimately `mem2proc_data`) and also registers into `id2ex_pipe.opcode`. LC2K is public, so a comparator of the attacker's own (SAT-proven equal to the signal for every input) rebuilds each condition. T1B is exactly that, and it fires on the locked CPU. **The raw-instruction-bit bypass is not prevented by LUT-Lock in this design.**
+  2. **Oracle attack.** A foundry that also buys one working chip recovers a working key with the SAT attack in < 0.1 s (`make demo`; Phase 4: every CPU block falls in < 0.3 s). After that, nothing is hidden.
+- The **decoder-only security numbers are not meaningful** (4 inputs per decoder: 16 patterns, brute-forceable). They are not presented as evidence of security anywhere in `results/`.
+
+### Result 4: `make demo` (≈ 20 s; `results/demo.md`)
+| step | result |
+|---|---|
+| correct key | 36/36 PASS |
+| no key | 0/36 (mem-fault 36) |
+| 3 random keys | 0/36 each (mem-fault 36; illegal 31 + halt-wrong 5; mem-fault 36) |
+| formal check (`make equiv-locked`) | both blocks equivalent (miter UNSAT) |
+| SAT attack, ctrl_id, 20 LUTs | lutlock 0.03 s, lutlock_wide 0.07 s, random 0.06 s; all keys proven equivalent |
+
+### Verification (Linux desktop, after the `cpu.sv` / testbench edits)
+| check | result |
+|---|---|
+| `make regress`, `regress.hsyn`, `regress.syn`, `regress.gate`, `regress.locked` | **36/36** each |
+| `make check-ctrl` | PASS |
+| `make equiv-locked` | both blocks proven (inside `make demo`) |
+| `make pytest` | **87/87** (84 + 3 probe tests) |
+| `make lint` | 20 warnings, **identical to HEAD before Phase 5** (pre-existing: unused bits, missing EOF newlines in course files). Not introduced here and not fixed here. |
+
+### Deviations from the walkthrough
+- **Probe targets.** The walkthrough asks for a net computing `is_nand` / `is_beq & commit`. No single net computes `is_nand` (= `alu_op == 2'b10`) even in the unlocked netlist, and `is_beq & commit` spans both blocks. The probe therefore asks, for every block output (each decoder/control bit a trigger taps), whether some net computes it for every key. A trigger on an AND of located bits is then trivial.
+- **Locked-netlist result differs from the expectation** (see Result 3): 0 hidden Trojan signals with the deployed lock.
+- **The probe works on the block netlists**, not a whole-CPU netlist. The link from the `opcode` block inputs to the line buffer is read from the RTL (`stage_id.sv`), not traced through a synthesized CPU netlist (that would be the §7 "scan-cut whole-core" extension).
+- **T1B (raw-bit variant) added** to show the bypass by simulation, not only by the probe.
+- `beq_bomb` lives in `trojan/`, not `programs/`. Adding it to `programs/` would change the 36-program golden set and the workload traces that drive placement.
+- No VCS rules for the Trojan builds (Verilator only).
+- §6.6 overhead was already reported in Phase 3 (`results/lock_report.md`) and is not repeated.
+
+### Next
+All five PDF steps are done. Optional (§7): a whole-core scan-cut netlist (the realistic processor-scale SAT number, and a probe that traces the bypass through gates), an `sld` cross-check, and a placement objective that trades SAT resistance against output coverage (Result 3).
 
 ---
 

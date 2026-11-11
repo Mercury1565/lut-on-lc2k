@@ -146,9 +146,13 @@ module testbench;
             $finish;
         end
 
-        $dumpfile({output_name, ".vcd"});
-        $dumpvars(0);
-        $dumplimit(629145600);
+        // +NOVCD: skip the waveform (bulk wrong-key runs: a run that loops to the
+        // cycle limit would otherwise write a VCD of up to the 600 MB dump limit)
+        if (!$test$plusargs("NOVCD")) begin
+            $dumpfile({output_name, ".vcd"});
+            $dumpvars(0);
+            $dumplimit(629145600);
+        end
 
         clock = 1'b1;
 

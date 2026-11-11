@@ -286,8 +286,8 @@ It prints a summary table. The full grid is `make attack` (hours).
 - [x] `key_reg` resets to 0, never to the key.
 - [x] Signal probability for the CPU comes from workload traces, not uniform vectors.
 - [x] A SAT attack "success" is checked by equivalence, not key equality.
-- [ ] Decoder-only security numbers are not presented as meaningful (4 inputs).
-- [ ] The raw instruction-bit bypass is reported, not omitted.
+- [x] Decoder-only security numbers are not presented as meaningful (4 inputs).
+- [x] The raw instruction-bit bypass is reported, not omitted.
 - [x] Timeouts (200k cycles) in wrong-key runs are classified as failures, not crashes.
 - [ ] `470synth.tcl` defects are fixed (or noted) if CAEN DC numbers are ever wanted.
 

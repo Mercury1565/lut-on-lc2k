@@ -1,0 +1,17 @@
+	lw	0	1	iters	// r1 = loop count (8000 x 9 BEQs = 72000 > 2^16)
+	lw	0	2	neg1	// r2 = -1
+loop	beq	1	0	done	// 8 not-taken BEQs per iteration
+	beq	1	0	done
+	beq	1	0	done
+	beq	1	0	done
+	beq	1	0	done
+	beq	1	0	done
+	beq	1	0	done
+	beq	1	0	done
+	add	1	2	1	// r1--
+	beq	0	0	loop	// taken back-branch: 9th BEQ
+done	sw	0	1	out	// out = 0 only if the loop finished
+	halt
+iters	.fill	8000
+neg1	.fill	-1
+out	.fill	99

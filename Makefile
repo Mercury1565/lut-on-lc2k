@@ -279,6 +279,15 @@ build/locked.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(LOCK_DIR)/key
 	    $(VTESTBENCH) $(LOCKED_FILES) > build/locked.simv.log 2>&1 || { cat build/locked.simv.log; exit 1; }
 	@$(call PRINT_COLOR, 2, finished compiling $@, log in build/locked.simv.log)
 
+# Phase 5 Trojan study: RTL / locked CPU with trojan/trojan.sv spliced in (T1, T1B, T2)
+build/trojan_%.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(SOURCES) trojan/trojan.sv $(HEADERS) | build
+	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) -DTROJAN -DTROJAN_$* --Mdir build/obj_trojan_$* -o ../trojan_$*.simv \
+	    $(VTESTBENCH) $(SOURCES) trojan/trojan.sv > build/trojan_$*.simv.log 2>&1 || { cat build/trojan_$*.simv.log; exit 1; }
+build/trojan_locked_%.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(LOCK_DIR)/key.hex $(LOCKED_FILES) trojan/trojan.sv $(HEADERS) | build
+	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) -DLOCKED +incdir+$(LOCK_DIR) -DTROJAN -DTROJAN_$* --Mdir build/obj_trojan_locked_$* \
+	    -o ../trojan_locked_$*.simv $(VTESTBENCH) $(LOCKED_FILES) trojan/trojan.sv > build/trojan_locked_$*.simv.log 2>&1 \
+	    || { cat build/trojan_locked_$*.simv.log; exit 1; }
+
 build/syn.simv: cpu.clock $(VTESTBENCH) test/pipeline_print.c $(SYNTH_FILES) $(HEADERS) | build
 	@$(call PRINT_COLOR, 3, compiling the synthesis executable $@ with Verilator)
 	$(VERILATOR) -DCLOCK_PERIOD=$(CLOCK_PERIOD) --Mdir build/obj_syn -o ../syn.simv \
@@ -396,6 +405,36 @@ attack-summary:
 	$(ATTACK_RUN) summary --csv $(ATTACK_CSV) --md $(ATTACK_CSV:.csv=_summary.md)
 	$(ATTACK_RUN) plot --csv $(ATTACK_CSV) --svg $(ATTACK_CSV:.csv=_times.svg)
 .PHONY: attack attack-summary
+
+# ---- LUT-Lock Phase 5: wrong-key study (walkthrough §6.3-6.4) ---- #
+# Unprogrammed chip, WRONGKEY_N random keys (all 36 programs + block output Hamming distance)
+# and every single-LUT-wrong key (equivalent / caught / silent). ~10 min at 8 jobs.
+WRONGKEY_N    ?= 1000
+WRONGKEY_JOBS ?= 4
+wrongkey: build/locked.simv assemble_all $(LOCK_DIR)/key.hex | results
+	PATH="$(PATH)" PYTHONPATH=tools $(PY) -m lutlock.wrongkey --random $(WRONGKEY_N) --jobs $(WRONGKEY_JOBS) \
+	    --md results/wrongkey.md --csv results/wrongkey.csv
+.PHONY: wrongkey
+
+# ---- LUT-Lock Phase 5: Trojan study (walkthrough §6.5) ---- #
+# Stealth (36 programs vs golden), triggering (trojan_trigger, trojan/beq_bomb), on the RTL
+# and on the locked CPU with the correct key, plus the netlist probe (what a foundry holding
+# only the locked netlist can identify). -> results/trojan.md
+TROJANS = T1 T1B T2
+build/trojan_mem/beq_bomb.mem: trojan/beq_bomb.lc2k
+	@mkdir -p build/trojan_mem
+	$(ASM) $< $@
+trojan: build/simv build/locked.simv $(TROJANS:%=build/trojan_%.simv) $(TROJANS:%=build/trojan_locked_%.simv) \
+        build/trojan_mem/beq_bomb.mem assemble_all $(LOCK_DIR)/key.hex | results
+	PATH="$(PATH)" PYTHONPATH=tools $(PY) -m lutlock.trojan --trojans $(TROJANS) --md results/trojan.md
+.PHONY: trojan
+
+# ---- LUT-Lock Phase 5: one-command demo (walkthrough §6.7) ---- #
+# Correct key / no key / 3 random keys on the locked CPU, the formal check, and one SAT
+# attack on ctrl_id (20 LUTs, lutlock vs lutlock_wide vs random, 10-min cap). ~1 min.
+demo: build/locked.simv assemble_all $(LOCK_DIR)/key.hex | results
+	PATH="$(PATH)" PYTHONPATH=tools $(PY) -m lutlock.demo --md results/demo.md
+.PHONY: demo
 
 ########################################
 # ---- Program Memory Compilation ---- #

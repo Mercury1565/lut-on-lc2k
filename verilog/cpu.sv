@@ -124,6 +124,17 @@ module cpu (
         .insts_dispatched
     );
 
+    // Phase 5 Trojan study only (`make trojan`): with TROJAN defined, trojan/trojan.sv
+    // sits between stage_com and the rest of the CPU. Without it (every normal build)
+    // the elaborated design is unchanged.
+`ifdef TROJAN
+    COM_PACKET wb2rf_com;
+    trojan trojan_i (.clock, .reset, .id2ex_pipe, .wb2rf_in(wb2rf_com), .wb2rf_out(wb2rf_pipe));
+    `define WB2RF_COM wb2rf_com
+`else
+    `define WB2RF_COM wb2rf_pipe
+`endif
+
     stage_com com_stage (
         .id2ex_pipe,
         .key(key[`KEY_COM_BITS-1:0]),
@@ -133,7 +144,7 @@ module cpu (
         .proc2mem_data,
         .ls2mem_addr(proc2mem_addr[0]),
         .ls2mem_command(proc2mem_command),
-        .wb2rf_pipe
+        .wb2rf_pipe(`WB2RF_COM)
     );
 
     //////////////////////////////////////////////////
