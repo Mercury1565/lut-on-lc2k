@@ -4,7 +4,7 @@
 #   * CAEN (or anywhere VCS/Verdi/DC are on PATH): proprietary tools are used.
 #   * Elsewhere: the open-source toolchain from scripts/install_oss_tools.sh
 #     (OSS CAD Suite: Verilator 5, Yosys + yosys-slang, GTKWave) is put on PATH.
-# The Makefile auto-detects which is available; override with SIM=/SYNTH=/WAVE=.
+# The Makefile auto-detects which is available; (the Makefile uses only the open-source tools).
 
 _LC2K_REPO="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 _OSS_PREFIX="${OSS_CAD_SUITE:-$HOME/tools/oss-cad-suite}"

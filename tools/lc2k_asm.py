@@ -1,30 +1,27 @@
 #!/usr/bin/env python3
-"""Portable LC2K assembler for the VeriSimple2K encoding.
-
-A Python port of the course's `programs/assembler-lc2k.exe`, which is a Linux x86-64
-ELF and does not run on macOS. The encoding was taken from the binary's disassembly.
-
-  word = opcode[31:28] | regA[27:24] | regB[23:20] | field[19:0]
-  R-type  add(0) nor(1) nand(9) : field = destReg (atoi, no mask)
-  I-type  lw(2) sw(3) beq(4) addi(8) : field = offset & 0xFFFFF
-          numeric offset -> strtol(base 0), must be in [-0x80000, 0xFFFFF]
-          label offset   -> label address (beq: label - pc - 1)
-  jalr(5) : regA, regB only.   halt(6), noop(7) : opcode only
-  .fill   : strtol(base 0) truncated to 32 bits, or a label's address
-Output: one "%08x" word per line, the format $readmemh in test/cpu_test.sv expects.
-
-Accepted only because it reproduces golden/ byte-for-byte on every program
-(see docs/PROGRESS.md). Usage: lc2k_asm.py <in.lc2k> <out.mem>
 """
+Portable LC2K assembler for the VeriSimple2K encoding.
+"""
+
 import re
 import sys
 
-OPCODES = {"add": 0x0, "nor": 0x1, "lw": 0x2, "sw": 0x3, "beq": 0x4,
-           "jalr": 0x5, "halt": 0x6, "noop": 0x7, "addi": 0x8, "nand": 0x9}
+OPCODES = {
+    "add": 0x0,
+    "nor": 0x1,
+    "lw": 0x2,
+    "sw": 0x3,
+    "beq": 0x4,
+    "jalr": 0x5,
+    "halt": 0x6,
+    "noop": 0x7,
+    "addi": 0x8,
+    "nand": 0x9,
+}
 RTYPE = {"add", "nor", "nand"}
 ITYPE = {"lw", "sw", "beq", "addi"}
 
-_DEC = re.compile(r"^[+-]?\d+$")   # sscanf("%d%c") == 1
+_DEC = re.compile(r"^[+-]?\d+$")  # sscanf("%d%c") == 1
 _HEX = re.compile(r"^0x[0-9a-fA-F]+$")  # sscanf("0x%x%c") == 1
 
 
@@ -83,11 +80,17 @@ def parse(lines):
 
 def check_label(label, n):
     if len(label) > 6:
-        raise AsmError(f'Invalid Assembly: Label "{label}" on line {n} is too long (>6 characters)')
+        raise AsmError(
+            f'Invalid Assembly: Label "{label}" on line {n} is too long (>6 characters)'
+        )
     if not label[0].isalpha():
-        raise AsmError(f'Invalid Assembly: Label "{label}" on line {n} doesn\'t start with a letter')
+        raise AsmError(
+            f'Invalid Assembly: Label "{label}" on line {n} doesn\'t start with a letter'
+        )
     if not label.isalnum():
-        raise AsmError(f'Invalid Assembly: Label "{label}" on line {n} has character other than letters and numbers')
+        raise AsmError(
+            f'Invalid Assembly: Label "{label}" on line {n} has character other than letters and numbers'
+        )
 
 
 def check_reg(tok, n):
@@ -106,12 +109,16 @@ def assemble(text):
         if label:
             check_label(label, n)
             if label in labels:
-                raise AsmError(f'Invalid Assembly: duplicate label "{label}" on line {n}')
+                raise AsmError(
+                    f'Invalid Assembly: duplicate label "{label}" on line {n}'
+                )
             labels[label] = addr
 
     def lookup(sym, n):
         if sym not in labels:
-            raise AsmError(f'Invalid Assembly: Undefined label "{sym}" referenced on line {n}')
+            raise AsmError(
+                f'Invalid Assembly: Undefined label "{sym}" referenced on line {n}'
+            )
         return labels[sym]
 
     words = []
@@ -136,14 +143,18 @@ def assemble(text):
             f = args[2]
             if is_number(f):
                 if len(f) > 7:
-                    raise AsmError(f"Invalid Assembly: Offset {f} on line {n} is out of range")
+                    raise AsmError(
+                        f"Invalid Assembly: Offset {f} on line {n} is out of range"
+                    )
                 off = strtol0(f)
             else:
                 off = lookup(f, n)
                 if op == "beq":
                     off = off - pc - 1
             if off < -0x80000 or off > 0xFFFFF:
-                raise AsmError(f"Invalid Assembly: Offset {f} on line {n} is out of range")
+                raise AsmError(
+                    f"Invalid Assembly: Offset {f} on line {n} is out of range"
+                )
             w |= off & 0xFFFFF
         words.append(w & 0xFFFFFFFF)
     return words

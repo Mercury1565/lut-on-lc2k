@@ -8,7 +8,7 @@ OUT="${1:?usage: regress.sh <output_dir> [golden_dir]}"
 GOLD="${2:-golden}"
 EXTS="wb fmem cpi ppln out"
 
-[ -d "$GOLD" ] || { echo "regress: no $GOLD/ directory (run 'make golden' on the baseline first)"; exit 2; }
+[ -d "$GOLD" ] || { echo "regress: no $GOLD/ directory (see scripts/golden_from_ref.sh)"; exit 2; }
 
 pass=0; fail=0; failed=()
 for g in "$GOLD"/*.fmem; do

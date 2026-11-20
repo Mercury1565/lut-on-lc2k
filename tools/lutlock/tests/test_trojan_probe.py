@@ -1,67 +1,64 @@
-"""Phase 5 tests: the netlist probe (lutlock.trojan_probe)."""
+"""Tests for the netlist probe (studies/trojan_probe.py), on c17. Run: make pytest."""
 import os
 
 import pytest
 
-from lutlock.emit import lock_netlist, read_bench
-from lutlock.trojan_probe import Probe, _hidden_outputs, _inside, _targets
+from lutlock.circuit.bench import read_bench
+from lutlock.locking.locked_netlist import lock_netlist
+from lutlock.studies.trojan_probe import Probe, hidden_outputs, targets, wires_inside
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 
 def c17():
-    p = os.path.join(ROOT, "benchmarks", "iscas85", "c17.bench")
-    if not os.path.exists(p):
-        pytest.skip(f"{p} missing")
-    return read_bench(p, top="c17")
+    path = os.path.join(ROOT, "benchmarks", "iscas85", "c17.bench")
+    if not os.path.exists(path):
+        pytest.skip(f"{path} missing")
+    return read_bench(path, top="c17")
 
 
-def _po_cone(nl, gate):
-    """Output labels whose cone contains `gate`."""
-    fo = nl.fanout()
-    seen, todo = set(), [gate.out]
+def outputs_fed_by(nl, gate):
+    """Labels of the outputs that depend on `gate`."""
+    fanout = nl.fanout()
+    reached, todo = set(), [gate.out]
     while todo:
-        s = todo.pop()
-        if s in seen:
-            continue
-        seen.add(s)
-        todo += [g.out for g in fo.get(s, [])]
-    return {lab for lab, lits in _targets(nl) if nl.port(lits[0][0]).bits[lits[0][1]] in seen}
+        signal = todo.pop()
+        if signal not in reached:
+            reached.add(signal)
+            todo += [g.out for g in fanout.get(signal, [])]
+    return {t.label for t in targets(nl) if t.signal in reached}
 
 
-def test_unlocked_every_output_is_located():
+def test_every_output_is_found_in_the_unlocked_netlist():
     nl = c17()
-    pr = Probe(nl)
-    for _, lits in _targets(nl):
-        pr._cur = lits
-        assert _inside(pr.matches(pr.target(lits)))
+    probe = Probe(nl)
+    for t in targets(nl):
+        assert wires_inside(probe.matches(t))
 
 
-def test_locked_gate_hides_only_its_cone():
+def test_a_lut_hides_only_outputs_it_feeds():
     nl = c17()
-    hid_any = False
-    for g in nl.gates:
-        if g.type in ("$_NOT_", "$_BUF_"):
+    some_hidden = False
+    for gate in nl.gates:
+        if gate.type in ("$_NOT_", "$_BUF_"):
             continue
-        lk = lock_netlist(nl, [g.name])
-        hid = set(_hidden_outputs("c17", nl, lk))
-        assert hid <= _po_cone(nl, g)          # outputs outside the LUT's cone stay locatable
-        hid_any |= bool(hid)
-        # with the key fixed to the correct one, every output is located again
-        pr = Probe(nl, lk.netlist, lk.key_bits)
-        for _, lits in _targets(nl):
-            pr._cur = lits
-            assert _inside(pr.matches(pr.target(lits), lk.key))
-    assert hid_any
+        lk = lock_netlist(nl, [gate.name])
+        hidden = set(hidden_outputs(nl, lk))
+        assert hidden <= outputs_fed_by(nl, gate)
+        some_hidden |= bool(hidden)
+
+        # With the correct key fixed, every output is found again.
+        probe = Probe(nl, lk.netlist)
+        for t in targets(nl):
+            assert wires_inside(probe.matches(t, lk.key))
+    assert some_hidden
 
 
-def test_support_and_comparator():
+def test_support_has_no_key_bits_and_own_comparator_works():
     nl = c17()
     lk = lock_netlist(nl, [nl.gates[0].name])
-    pr = Probe(nl, lk.netlist, lk.key_bits)
-    for _, lits in _targets(nl):
-        pr._cur = lits
-        t = pr.target(lits)
-        sup = pr.support(t)
-        assert sup and all(p != "key" for p, _ in sup)
-        assert pr.comparator_ok(t, sup)
+    probe = Probe(nl, lk.netlist)
+    for t in targets(nl):
+        support = probe.support(t)
+        assert support and all(port != "key" for port, _ in support)
+        assert probe.own_comparator_works(t, support)
