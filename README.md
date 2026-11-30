@@ -2,9 +2,7 @@
 
 This repo applies **LUT-Lock** to the LC2K processor.
 LUT-Lock hides chosen logic gates inside blank, key-programmed look-up tables.
-- **Plan and analysis:** `docs/LUT_LOCK_WALKTHROUGH.md`
-- **Progress log (what was done, how it was verified):** `docs/PROGRESS.md`
-- **Project status for Claude:** `.claude/CLAUDE.md`
+- **System spec, methods, results and implications:** [`SYSTEM_SPEC.md`](SYSTEM_SPEC.md)
 
 The processor is a 2-way, 3-stage (IF → ID → COM), synthesizable LC2K pipeline. Source is in `verilog/`.
 The testbench, memory model and ISA headers are in `test/`. LC2K test programs are in `programs/`.

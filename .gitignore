@@ -1,6 +1,5 @@
 
 # misc
-*.pdf
 
 # zip files
 *.zip
@@ -59,9 +58,6 @@ output*/
 .venv/
 __pycache__/
 *.pyc
-
-# keep the project paper
-!lut-lock.pdf
 
 # golden reference outputs (baseline design) ARE tracked
 !golden/

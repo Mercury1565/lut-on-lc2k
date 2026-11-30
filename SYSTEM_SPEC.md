@@ -1,0 +1,296 @@
+# LUT-Lock on LC2K: system specification and findings
+
+This document explains what the system is, why it exists, how it was built and tested, and what the results mean.
+For build commands see [README.md](README.md).
+
+---
+
+## 1. The problem
+
+Most chip designers do not own a fabrication plant. They send the finished design (a gate-level netlist and its layout) to an outside foundry, and that foundry sees every gate. A foundry that cannot be trusted can:
+
+- **overproduce** the chip and sell the extra copies,
+- **clone** the design or **reverse-engineer** it,
+- **plant a hardware Trojan**: a small hidden circuit that misbehaves on a rare trigger.
+
+**Logic locking** defends against this. The designer changes the netlist so that it only works after a secret **key** is loaded, and loads that key in a trusted lab after fabrication. The foundry builds a chip it cannot use, copy or understand without the key.
+
+### Threat model
+
+| The attacker (foundry) has | The attacker does not have |
+|---|---|
+| The complete locked gate-level netlist | The key |
+| Public knowledge, e.g. the LC2K instruction set | The designer's RTL or the original netlist |
+| In the strongest model, one working (key-loaded) chip bought on the open market, used as an **oracle**: apply any input, read the correct output | |
+
+### Why older locking schemes are not enough
+
+- **XOR/XNOR key gates** (insert `x ^ k` on chosen wires) fall to the **oracle-guided SAT attack** (Subramanyan et al., 2015), usually in seconds.
+- **Point-function locks** (SARLock, Anti-SAT) force the SAT attack to need exponentially many queries, but they add a separate, recognisable block. That block falls to **approximate attacks** and **removal attacks**: find the block and cut it out.
+
+**LUT-Lock** takes a different approach. It replaces a few real gates with blank **look-up tables (LUTs)**, and the LUT contents are the key. There is no extra block to remove, because the LUTs *are* the logic. Its strength comes from **where** the LUTs go. The four placement rules:
+
+1. **Few outputs:** put LUTs in logic that feeds as few outputs as possible.
+2. **Skewed signals:** prefer gates whose output is almost always 0 or almost always 1.
+3. **No neighbours:** never put a LUT directly next to another LUT (keep at least one plain gate between them).
+4. **Off the critical path:** the circuit must not get slower.
+
+### Project goal
+
+Apply LUT-Lock to a real processor and measure honestly how well it works. These are the five steps:
+
+1. Verilog: a blank LUT module and a key register loaded at start-up.
+2. A locking tool: read the netlist, apply the rules, swap gates for LUTs, emit the correct key.
+3. Correctness: the correct key runs every program exactly like the original, and wrong keys fail.
+4. Security: SAT-attack time, LUT-Lock vs random placement, on ISCAS-85 benchmarks and on the processor.
+5. Trojans: what an attacker holding only the locked netlist can and cannot do.
+
+All five are done.
+
+---
+
+## 2. The system
+
+### 2.1 The processor
+
+The design under protection is **LC2K**, a small teaching ISA (10 opcodes, 8 registers), implemented as a **2-way superscalar, 3-stage (IF → ID → COM) pipeline** in SystemVerilog (`verilog/`).
+
+These are the processor's lock targets: the **instruction decoder, ALU control and branch logic**.
+
+| Block | Role | Inputs → outputs | Gates | Logic depth |
+|---|---|---|---|---|
+| `decoder` | opcode → control bundle (ALU op, register reads/writes, branch, memory) | 4 → 12 | 23 | 6 |
+| `ctrl_id` | two decoders plus issue logic: hazards (RAW/WAW), stall, slot swizzle, dispatch count | 39 → 38 | 109 | 14 |
+| `ctrl_com` | branch resolution, redirect, memory command, commit valids, write enables, exceptions | 33 → 16 | 40 | 10 |
+
+`decoder.sv` is the only file allowed to interpret opcodes (`make check-ctrl` enforces this). `ctrl_id` and `ctrl_com` are the blocks that get locked. Together they are about 2 % of the CPU's ~7,300 gates.
+
+### 2.2 Lock hardware
+
+| Part | File | Behaviour |
+|---|---|---|
+| Blank LUT | `verilog/lut.sv` | `out = cfg[{c,b,a}]`. A LUT2 has 4 configuration bits, a LUT3 has 8. |
+| Key register | `verilog/key_reg.sv` | Serial shift register (`key_shift_en`, `key_si`), loaded MSB first while the core is held in reset. Reset clears it to **0**, never to the key. |
+| CPU ports | `verilog/cpu.sv` | Two new ports, `key_shift_en` and `key_si`. This is the only change to the processor's interface. |
+
+The key bit order `cfg[{c,b,a}]` is identical in the Verilog, the Python simulator, the `.bench` export and the key file, and tests check this.
+
+### 2.3 Locking flow
+
+```
+ RTL ──Yosys──▶ gate netlist (.json) ──┐
+                                       ├──▶ placement (rules 1–4) ──▶ swap gates for LUTs ──▶ verify ──▶ write
+ 36 programs ──Verilator──▶ traces ────┘        tools/lutlock/locking/                          (sim + SAT)
+```
+
+1. **Synthesize** each control block with Yosys into simple 2/3-input gates (`yosys/synth.sh` writes `synth/<block>.json`).
+2. **Measure:** for every gate, the output cones it belongs to (rule 1) and its signal probability p1 (rule 2). p1 comes from **workload traces**: the blocks' inputs recorded on every cycle of all 36 programs (100,815 cycles). Uniform random inputs were useless here, since they find 0 skewed gates in `ctrl_com`, while the real workload finds 22 of 37.
+3. **Place:** choose N gates following rules 1–4 (see §3).
+4. **Lock:** replace each chosen gate with a LUT whose configuration bits come from a new `key` input. The correct key is simply each replaced gate's truth table.
+5. **Verify before writing anything:** simulation on random vectors and on all traced cycles, a SAT proof that the locked block with the correct key equals the original, a check that the all-zero key differs, and a `.bench` round trip.
+6. **Write** `build/lock/`: the locked netlists, drop-in wrappers, `key.hex`, `key_layout.svh`, `lock.json` and `.bench` files.
+
+The netlist the foundry receives contains LUTs named `lut_0`, `lut_1`, … with no comments and no original cell names.
+
+**Deployed lock:** `ctrl_id` gets 8 LUT2s and `ctrl_com` gets 4 LUT2s, for **48 key bits**. Logic depth is unchanged (14 → 14, 10 → 10), there are 0 adjacent LUT pairs, and the area cost is +15 % / +20 % of these blocks. The rules would allow up to about 31 and 13 LUTs.
+
+---
+
+## 3. Methods attempted
+
+### 3.1 Placement strategies
+
+Four strategies were implemented and compared (`tools/lutlock/locking/placement.py`):
+
+| Strategy | How it walks the outputs | Follows rules 1–4? |
+|---|---|---|
+| `random` | Picks N candidate gates uniformly. This is the paper's baseline. | No |
+| `lutlock` | Round-robin: one LUT per output cone per round, smallest cone first. | Yes |
+| `lutlock_fill` | Fills each cone completely, smallest cone first. | Yes |
+| **`lutlock_wide`** | Fills each cone completely, starting with the cone that reads the **most inputs**. | Yes |
+
+`lutlock` was the first design, a literal reading of rule 1. The SAT-attack results (§5.2) showed that it and `lutlock_fill` are **weaker than random**: they spread LUTs over small cones, and the attacker learns each one from a handful of queries. `lutlock_wide` concentrates all LUTs in the widest cone, and it is the only strategy that beats random. **The deployed CPU lock uses `lutlock_wide`.**
+
+How the rules are implemented:
+- **Rule 1:** outputs are visited in strategy order. Inside a cone, gates that feed fewer outputs are tried first.
+- **Rule 2:** among those, gates whose workload p1 is farther from 0.5 win.
+- **Rule 3:** a gate is rejected if it drives, or is driven by, a LUT. This check also looks **through inverters and buffers**: an earlier version allowed LUT → NOT → LUT, but an inverter folds into a LUT for free.
+- **Rule 4:** unit-delay timing, where a LUT2 costs 2 levels and a LUT3 costs 3. A gate is allowed only if the block's depth stays within budget (by default, unchanged).
+
+### 3.2 Design choices that were rejected
+
+- **Keeping the control logic spread over the pipeline stages.** There would be no small, self-contained block to lock, and a gate-level tool could not tell control gates from adder gates. Hence the Phase 1 refactor.
+- **Signal probability from uniform random inputs.** It does not reflect real behaviour. Workload traces replaced it.
+- **Treating "recovered key == real key" as attack success.** Many different keys implement the same function. Success is judged by **proven functional equivalence** instead (§4.3).
+
+---
+
+## 4. How it is tested
+
+### 4.1 Functional correctness: one program set, many builds
+
+There are 36 LC2K programs: 33 programs and 3 directed tests (`illegal_op`; `trojan_trigger`; `ctrl_coverage`, which hits swizzle, stalls, hazards, mispredicts and JALR corner cases). They run on every variant of the CPU. The outputs (`.wb` register writebacks, `.fmem` final memory, `.cpi`, `.ppln` per-cycle pipeline trace, `.out`) must match `golden/` **byte for byte**, so any change in architectural state *or* in timing is caught. The golden outputs come only from the untouched original RTL.
+
+| Build | What it contains | Command | Expected |
+|---|---|---|---|
+| RTL | the source as written | `make regress` | 36/36 |
+| Half-synthesized | RTL `cpu.sv` + synthesized pipeline stages | `make regress.hsyn` | 36/36 |
+| Synthesized | the whole CPU as a Yosys gate netlist | `make regress.syn` | 36/36 |
+| Gate drop-in | RTL CPU + gate-level `ctrl_id`/`ctrl_com` | `make regress.gate` | 36/36 |
+| Locked, correct key | RTL CPU + **locked** `ctrl_id`/`ctrl_com`, key shifted in at reset | `make regress.locked` | 36/36 |
+| Locked, no key | unprogrammed chip (key register = 0) | `make regress.locked KEY=none` | 0/36 |
+| Locked, wrong key | any other key file | `make regress.locked KEY=<file>` | 0/36 |
+
+### 4.2 Formal proofs
+
+| Proof | Engine | Command |
+|---|---|---|
+| Each synthesized block equals its RTL | Yosys miter + SAT | `make equiv-gate` |
+| Each locked block with the correct key equals the RTL | Yosys miter + SAT | `make equiv-locked` |
+| Locked block with the correct key equals the original netlist; the zero key does not | PySAT/CaDiCaL miter | inside `make lock` |
+
+These proofs were tested to make sure they can fail. Flipping one `&` to `|` in a netlist, or swapping two LUTs' key slices, makes the proof fail.
+
+### 4.3 Trusting the Python model
+
+The locking tool, the attack and the studies all simulate netlists in Python (`tools/lutlock/circuit/`), so that model is itself checked (`make pytest`, 87 tests):
+- the Python simulation matches **Verilator** on the same netlist (4,096 random vectors per block),
+- cell counts and depths match the **Yosys** reports,
+- the netlist reproduces the traced CPU outputs on all 100,815 cycles,
+- the LUT bit order is the same in Python, Verilog and `.bench`,
+- the SAT attack recovers a correct key on `c17`, confirmed by **exhaustive brute force** (independent of SAT),
+- two independent equivalence checkers agree on correct, recovered and wrong keys.
+
+### 4.4 The attacks
+
+| Attack | Attacker's resources | What it tries | Where |
+|---|---|---|---|
+| **Oracle-guided SAT attack** | locked netlist + a working chip | recover a key that makes the netlist behave like the chip | `tools/lutlock/attack/` |
+| **Wrong / random / brute-force keys** | locked netlist, no oracle | run the chip with a guessed key | `tools/lutlock/studies/wrong_keys.py` |
+| **Structural netlist probe** | locked netlist only | find the wire a Trojan trigger needs, without the key | `tools/lutlock/studies/trojan_probe.py` |
+| **Hardware Trojans** | the ability to modify the design | insert a stealthy malicious circuit | `trojan/trojan.sv`, `tools/lutlock/studies/trojans.py` |
+| **Bypass** | public ISA knowledge | rebuild a locked signal from unlocked raw bits | probe + Trojan T1B |
+
+**The SAT attack** works in a loop. It builds two copies of the locked circuit with two different keys and asks a SAT solver for an input on which they disagree (a *distinguishing input pattern*, DIP). It asks the oracle for the correct output on that input, adds that as a constraint on both keys, and repeats until no DIP is left. Every key that remains is then correct. The implementation uses CaDiCaL through PySAT, with constant folding and structural hashing so the copies share all key-independent logic. Attack time is the DIP loop only. Success requires the recovered key to be **proven equivalent** to the original circuit.
+
+**Benchmarks:** the ISCAS-85 circuits `c6288` (16×16 multiplier, 2,416 gates) and `c7552` (adder/comparator, ~4,000 gates), plus the three CPU blocks. Each circuit was locked at several LUT counts with all four strategies. `random` uses 5 seeds and reports the median. The `lutlock*` strategies are deterministic. Timeout: 3 hours. The grid ran on a 12-core Linux desktop (136 attacks).
+
+**The Trojans** (built only with `-DTROJAN`, kept outside `verilog/`):
+
+| Trojan | Trigger | Payload |
+|---|---|---|
+| T1 | `nand` with regA = regB = 7 in slot 0, detected **from the decoder's output** | flips bit 0 of the result |
+| T1B | the same trigger, detected **from the raw opcode bits** in the fetch buffer | the same |
+| T2 | time bomb: after 2^16 committed BEQ instructions | forces the CPU to halt |
+
+---
+
+## 5. Results
+
+### 5.1 Correctness
+
+Every build in §4.1 passes 36/36 cycle-exact, both formal proofs succeed, and all 87 tests pass. With the correct key, the locked CPU cannot be told apart from the original.
+
+### 5.2 SAT attack: median time in seconds (number of DIPs)
+
+A DIP (distinguishing input pattern) is an input that the SAT solver chooses because the keys still in the running disagree on its output. The attacker applies it to a working chip, reads the correct output, and eliminates every key that gives a different result. The DIP count is how many such inputs the attack needed before every key left would unlock the LUTs correctly.
+
+
+| Circuit | LUTs | random | lutlock | lutlock_fill | **lutlock_wide** |
+|---|---|---|---|---|---|
+| c6288 | 24 (1 %) | 69 (18) | 0.32 (17) | 0.85 (14) | **91 (11)** |
+| | 48 (2 %) | 79 (21) | 0.36 (17) | 1.6 (21) | **485 (24)** |
+| | 72 (3 %) | 145 (22) | 7.1 (18) | 9.8 (25) | **not broken in 3 h** |
+| | 120 (5 %) | 581 (30) | 302 (29) | 9,057 (38) | **not broken in 3 h** |
+| c7552 | 35 | 1.4 | 0.88 | 1.1 | 1.5 |
+| | 70 | 3.0 | 2.2 | 2.0 | 2.6 |
+| | 105 | 5.6 | 3.5 | 3.4 | 5.3 |
+| | 175 | 8.7 | 4.0 | 5.7 | **1,456** |
+| decoder | 2 / 4 / 8 | ≤ 0.02 | ≤ 0.02 | ≤ 0.02 | ≤ 0.02 |
+| ctrl_com | 4 / 8 / 12 | ≤ 0.05 | ≤ 0.05 | ≤ 0.02 | ≤ 0.03 |
+| ctrl_id | 8 / 16 / 30 | ≤ 0.15 | ≤ 0.11 | ≤ 0.10 | ≤ 0.30 |
+
+134 of 136 attacks finished. Every recovered key was proven equivalent (0 wrong keys, 0 errors). Only 36 of those keys were bit-for-bit equal to the real key; the rest differ but compute the same function. The 2 unfinished attacks are the `lutlock_wide` c6288 locks at 3 % and 5 %.
+
+Findings:
+1. **Results are reproduced on c6288, but only with `lutlock_wide`.** Random placement grows slowly (69 s → 581 s from 1 % to 5 % LUTs). `lutlock_wide` grows steeply and survives the 3-hour cap at 3 %. Absolute times differ from initial expectation because every SAT call on a multiplier is expensive; the comparable quantity is the shape of the curve.
+2. **Where in the circuit the LUTs go matters more than how many there are.** `lutlock` and `lutlock_fill`, which also follow all four rules, are up to 200× **weaker than random** on c6288, because LUTs in small cones are learned from a few DIPs over few inputs. Concentrating LUTs in one wide cone is what creates the hardness.
+3. **c7552 is weak for every strategy.** It has many inputs feeding many small cones. `lutlock_wide` pulls ahead only at the largest LUT count (167× over random).
+4. **Every CPU control block falls in under 0.3 s, whatever the placement.** The deployed 48-bit lock falls in about 41 DIPs, around 0.04 s. These blocks are simply too small: the decoder has 4 inputs (only 16 patterns), and the largest block has 39 inputs and about 100 gates.
+5. **Random placement breaks the other rules.** Random locks on c6288 had up to 18 adjacent LUT pairs and increased depth from 124 to 139. Every `lutlock*` lock keeps depth unchanged and has 0 adjacent pairs.
+
+### 5.3 Wrong keys (no oracle)
+
+| Key | Result on the 36 programs |
+|---|---|
+| Correct key | 36/36 pass |
+| No key (unprogrammed chip) | 0/36: every program hits a memory fault |
+| 1,000 random keys | **1,000/1,000 fail all 36 programs** (36,000 runs: 61 % memory fault, 21 % illegal instruction, 10 % hang, 8 % wrong result) |
+| Each single-LUT-wrong key (180) | 92.8 % caught, 1.1 % equivalent (proven harmless), **6.1 % silent** |
+
+Random wrong keys corrupt only a few percent of output bits at block level (2–9 %), but a single wrong control bit wrecks the pipeline within a few cycles.
+
+The 6.1 % "silent" keys get one LUT wrong in a way no program ever exercises, so they pass all 36 programs while still being wrong. Seven of the 11 sit on one `ctrl_com` gate whose output is 1 on every traced cycle. This is the tension: rule 2 picks rarely-changing gates because they resist attack, and those are exactly the gates where a near-miss key goes unnoticed.
+
+### 5.4 Trojans and the netlist probe
+
+| Trojan | RTL CPU | Locked CPU, correct key |
+|---|---|---|
+| T1 (decoder output) | fires on `trojan_trigger`; passes the other 35 programs | the same |
+| T1B (raw opcode bits) | fires; passes the other 35 | the same |
+| T2 (BEQ time bomb) | fires on `beq_bomb` (halts after 72,822 instead of 80,005 instructions); passes all 36 | the same |
+
+**Locking does not disable a Trojan.** A Trojan designed with full knowledge of the design works on the locked chip too. What locking *can* do is stop a foundry from **finding** the wire a trigger needs. The probe measures this. For every block output, it asks the SAT solver whether some wire in the locked netlist computes that signal **for every possible key**:
+
+| Block (LUTs) | Outputs still locatable | Trojan signals still locatable |
+|---|---|---|
+| `ctrl_id` (8, deployed) | 34 / 38 | 4 / 4 |
+| `ctrl_com` (4, deployed) | 10 / 15 | 2 / 2 |
+| `ctrl_id` (34, full capacity) | 5 / 38 | 0 / 4 |
+| `ctrl_com` (13, full capacity) | 0 / 15 | 0 / 2 |
+
+With the deployed lock, every signal the Trojans use can still be located. The cause is that `lutlock_wide` concentrates LUTs in one cone, which is good against the SAT attack but leaves the other outputs visible. Hiding outputs from a structural search requires LUTs spread over many cones, and at these block sizes that means filling the blocks to capacity.
+
+Two limits apply whatever the placement:
+- **Bypass.** The decoded signals depend only on the 4 raw opcode bits, which also sit unlocked in the fetch buffer. The ISA is public, so an attacker can build their own comparator. T1B does exactly this and fires on the locked CPU.
+- **Oracle.** An attacker who buys one working chip recovers a working key in under 0.1 s (§5.2), after which nothing is hidden.
+
+---
+
+## 6. Implications
+
+1. **LUT-Lock can be strong, but only with the right placement.** On a large arithmetic circuit (c6288), concentrating LUTs in the widest output cone gives the steep growth in attack time the paper promises. A literal reading of rule 1 (spread LUTs across the smallest cones) is **worse than no rules at all**. Rule 1 should be read as "keep the LUTs in the logic of few outputs", not "visit many small outputs".
+2. **Processor control logic is too small to protect this way on its own.** Decoders and control blocks have few inputs and small cones, so an oracle attack breaks them in milliseconds for any placement. The lock still stops overproduction by an attacker *without* a working chip: every random key fails every program. But it gives no SAT resistance against an attacker *with* one. A processor-scale result would need the lock to cover more logic, for example a whole-core, scan-chain-cut netlist where the SAT attack sees far more inputs.
+3. **The design goals pull against each other.** SAT resistance wants LUTs concentrated; hiding Trojan targets wants them spread out; corruptibility wants gates that are often exercised; rule 2 wants gates that rarely change. A real deployment must choose its threat and place for it, and no single placement serves all of these goals.
+4. **Locking the decoder does not lock the instruction.** If the raw instruction bits are visible elsewhere in the netlist, an attacker can rebuild any decoded signal from them. A design that relies on locking its decoder must also hide or encode those raw bits.
+5. **Verification is part of the security.** Every claim here rests on equivalence proofs and byte-exact regressions, not on spot checks. The project found real problems this way: a key leak through netlist comments, a rule-3 bypass through inverters, an attack-success check that timed out on multipliers, and a build rule that silently produced a Trojan-free "locked Trojan" CPU on macOS.
+
+### Honest caveats
+- The 4-input decoder can be brute-forced whatever the placement. Its security numbers are reported for completeness only.
+- The LC2K ISA is public, which is what makes the bypass possible.
+- The SAT attack was cross-checked by brute force on `c17` and by two independent equivalence checkers, but not against the reference `sld` tool.
+- Attack timings come from parallel jobs on one machine. The gaps that drive the conclusions are at least 10×.
+
+---
+
+## 7. Reproducing
+
+Run these on the Mac with at most 4 parallel jobs. Run the attack grid on a larger machine.
+
+```bash
+make -j4 regress regress.gate regress.hsyn regress.syn   # functional builds, 36/36 each
+make lock && make -j4 regress.locked                     # lock the CPU, run with the correct key
+make -j4 regress.locked KEY=none                         # unprogrammed chip: 0/36
+make equiv-gate equiv-locked pytest                      # formal proofs and model tests
+make attack-summary                                      # SAT-attack table from results/attack.csv
+make attack                                              # re-run the grid (hours; JOBS in attack_grid.py)
+make wrongkey                                            # wrong-key study (~10 min at 8 jobs)
+make trojan                                              # Trojan simulation + netlist probe (~2 min)
+```
+
+| Data | File |
+|---|---|
+| SAT-attack grid | `results/attack.csv` |
+| Wrong-key study | `results/wrongkey.csv` |
+| Block metrics | `results/block_metrics.csv` |
+| Deployed lock (contains the key) | `build/lock/` |

@@ -30,7 +30,7 @@ GRID = {
 }
 STRATEGIES = ["lutlock", "lutlock_fill", "lutlock_wide", "random"]
 RANDOM_SEEDS = 5  # runs per random placement
-TIMEOUT = 600  # seconds per attack (the PDF comparison used 10800)
+TIMEOUT = 600  # seconds per attack
 JOBS = 4  # parallel attacks: 2-4 on a laptop, at most cores - 2 on a desktop
 CSV = "results/attack.csv"
 ROOT = "."  # project root
