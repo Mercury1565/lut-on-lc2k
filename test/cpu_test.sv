@@ -37,12 +37,16 @@ module testbench;
     // variables used in the testbench
     logic       clock;
     logic       reset;
-    // LUT-Lock key programming (+KEY=<hex file>: shifted in MSB first during reset;
-    // without +KEY the key register stays all zeros = an unprogrammed chip)
+    // LUT-Lock key port, driven during reset (see key_store.sv):
+    //   +OTP=<hex file>  : the lab burns this device share into the chip's OTP
+    //   +BLOB=<hex file> : power-up loads this blob; key = blob XOR OTP
+    // Without +BLOB the key stays all zeros (an unprogrammed chip). Without +OTP the
+    // OTP is blank, so the blob is the key itself.
     logic       key_shift_en;
     logic       key_si;
-    string      key_file_name;
-    logic [`KEY_BITS-1:0] key_file [0:0];
+    logic       otp_burn;
+    logic       key_load;
+    string      share_file_name;
 `ifdef CTRL_TRACE
     // Workload traces of the control blocks' input vectors (LUT-Lock rule 2:
     // signal probabilities from real programs, not uniform random vectors).
@@ -93,6 +97,8 @@ module testbench;
         .reset,
         .key_shift_en,
         .key_si,
+        .otp_burn,
+        .key_load,
         .mem2proc_data,
         .mem2proc_addr,
         .mem2proc_valid,
@@ -160,6 +166,8 @@ module testbench;
         reset = `TRUE;
         key_shift_en = `FALSE;
         key_si = 1'b0;
+        otp_burn = `FALSE;
+        key_load = `FALSE;
 
         @(posedge clock);   // reset also clears the key register
         @(negedge clock);
@@ -168,25 +176,24 @@ module testbench;
         // load the compiled program's hex data into the memory module
         $readmemh(program_memory_file, memory.unified_memory);
 
-        if ($value$plusargs("KEY=%s", key_file_name)) begin
-            // Shift the key in MSB first while the core is held in reset; the last
-            // bit is taken on the same posedge the original flow used before
-            // deasserting reset. Cycle counting starts at reset deassertion, so
-            // .cpi/.ppln/.wb are unaffected by the key-loading cycles.
-            $readmemh(key_file_name, key_file);
-            $display("  %16t : Loading %0d-bit key from %s", $realtime, `KEY_BITS, key_file_name);
-            for (int i = `KEY_BITS-1; i >= 0; i--) begin
-                key_shift_en = `TRUE;
-                key_si = key_file[0][i];
-                @(posedge clock);
-                if (i > 0) @(negedge clock);
-            end
-        end else begin
+        // All key cycles happen while the core is held in reset. Cycle counting starts
+        // at reset deassertion, so .cpi/.ppln/.wb are unaffected by them.
+        if ($value$plusargs("OTP=%s", share_file_name)) begin
+            $display("  %16t : Burning OTP device share from %s", $realtime, share_file_name);
+            shift_in_share(share_file_name);
+            otp_burn = `TRUE;
             @(posedge clock);
+            @(negedge clock);
+            otp_burn = `FALSE;
         end
+        if ($value$plusargs("BLOB=%s", share_file_name)) begin
+            $display("  %16t : Loading %0d-bit key blob from %s", $realtime, `KEY_BITS, share_file_name);
+            shift_in_share(share_file_name);
+            key_load = `TRUE;
+        end
+        @(posedge clock);
         #0.1; // This reset is at an odd time to avoid the pos & neg clock edges
-        key_shift_en = `FALSE;
-        key_si = 1'b0;
+        key_load = `FALSE;
         $display("  %16t : Deasserting Reset", $realtime);
         reset = `FALSE;
 
@@ -289,6 +296,23 @@ module testbench;
             end
         end // else if (!reset)
     end // always @(negedge clock)
+
+    // Shift a KEY_BITS-wide share from a hex file into the key store, MSB first.
+    // Starts and ends just after a negative clock edge.
+    task shift_in_share(input string file_name);
+        logic [`KEY_BITS-1:0] share [0:0];
+        begin
+            $readmemh(file_name, share);
+            key_shift_en = `TRUE;
+            for (int i = `KEY_BITS-1; i >= 0; i--) begin
+                key_si = share[0][i];
+                @(posedge clock);
+                @(negedge clock);
+            end
+            key_shift_en = `FALSE;
+            key_si = 1'b0;
+        end
+    endtask
 
     // Task to output the final CPI and # of elapsed clock edges
     task output_cpi_file;

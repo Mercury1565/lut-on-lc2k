@@ -28,7 +28,8 @@ def run_program(
     timeout: float = 120,
 ) -> bool:
     """Run one program. Outputs go to <out_prefix>.<ext>. Returns False if the simulator
-    crashed or timed out."""
+    crashed or timed out. key_file is loaded as the blob of a chip whose OTP is blank, so
+    it is the key the LUTs get; without it the chip is unprogrammed."""
     simv = os.path.abspath(simv)
     command = [
         simv,
@@ -37,7 +38,7 @@ def run_program(
         f"+OUTPUT={os.path.abspath(out_prefix)}",
     ]
     if key_file:
-        command.append(f"+KEY={os.path.abspath(key_file)}")
+        command.append(f"+BLOB={os.path.abspath(key_file)}")
     try:
         result = subprocess.run(
             command, capture_output=True, timeout=timeout, cwd=os.path.dirname(simv)
@@ -97,7 +98,7 @@ class ProgramRunner:
         }
 
     def run_all(self, key: int | None, key_bits: int) -> dict:
-        """{program: result class}. key=None runs without +KEY (an unprogrammed chip)."""
+        """{program: result class}. key=None runs an unprogrammed chip."""
         with tempfile.TemporaryDirectory(prefix="run", dir=self.tmp_dir) as workdir:
             key_file = None
             if key is not None:

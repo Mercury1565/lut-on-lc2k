@@ -8,7 +8,8 @@
        caught      at least one program fails
        silent      the block is wrong, yet every program still passes
 
-Programs run on build/locked.simv with +KEY=<file>, compared cycle-exact with golden/.
+Programs run on build/locked.simv with each key loaded as the blob of a blank-OTP chip
+(+BLOB=<file>), compared cycle-exact with golden/.
 Run: python -m lutlock.studies.wrong_keys   (or `make wrongkey`; settings below)
 """
 

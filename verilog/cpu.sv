@@ -14,10 +14,12 @@ module cpu (
     input clock,    // System clock
     input reset,    // System reset
 
-    // LUT-Lock key programming port (an intentional addition to the course's frozen
-    // interface): the key is shifted in MSB first while reset is held.
+    // LUT-Lock key port (an intentional addition to the course's frozen interface):
+    // shares are shifted in while reset is held; see key_store.sv.
     input key_shift_en,
     input key_si,
+    input otp_burn,
+    input key_load,
 
     // Memory inputs and outputs
     input MEM_BLOCK [`BUS_WIDTH-1:0] mem2proc_data,  // Data coming back from memory
@@ -78,16 +80,18 @@ module cpu (
 
     //////////////////////////////////////////////////
     //                                              //
-    //              LUT-Lock key register           //
+    //               LUT-Lock key store             //
     //                                              //
     //////////////////////////////////////////////////
 
     logic [`KEY_BITS-1:0] key;
-    key_reg #(.KEY_BITS(`KEY_BITS)) key_register (
+    key_store #(.KEY_BITS(`KEY_BITS)) key_storage (
         .clock,
         .reset,
         .key_shift_en,
         .key_si,
+        .otp_burn,
+        .key_load,
         .key
     );
 

@@ -9,7 +9,9 @@ check the result before writing anything:
 
 Files written per block <b>: <b>_locked.v, <b>.v (drop-in for the CPU), <b>_ck.v (correct
 key tied on, for proofs only), <b>.bench, <b>.key. Plus key.hex (the full CPU key),
-key_layout.svh (key widths for the RTL) and lock.json (what was chosen, and the checks).
+key_layout.svh (key widths for the RTL), lock.json (what was chosen, and the checks), and
+one provisioned chip for simulation: chip_otp.hex (a random device share for its OTP) and
+chip_blob.hex (key XOR device share, the blob its board loads at power-up).
 
 Run: python -m lutlock.locking.lock_cpu   (or `make lock`; settings below)
 """
@@ -19,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import secrets
 
 import numpy as np
 
@@ -242,7 +245,11 @@ def main():
             full_key = (full_key << lk.key_bits) | lk.key
             total_bits += lk.key_bits
     write_file("key_layout.svh", "\n".join(layout) + "\n")
-    write_file("key.hex", f"{full_key:0{(total_bits + 3) // 4}x}\n")
+    digits = (total_bits + 3) // 4
+    write_file("key.hex", f"{full_key:0{digits}x}\n")
+    device_share = secrets.randbits(total_bits)
+    write_file("chip_otp.hex", f"{device_share:0{digits}x}\n")
+    write_file("chip_blob.hex", f"{full_key ^ device_share:0{digits}x}\n")
     manifest = {
         "strategy": STRATEGY,
         "seed": SEED,

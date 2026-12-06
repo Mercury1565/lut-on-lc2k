@@ -39,9 +39,13 @@ LOCK_DIR     = build/lock
 LOCKED_FILES = $(filter-out $(BLOCK_RTL),$(SOURCES)) $(BLOCKS:%=$(LOCK_DIR)/%_locked.v) $(BLOCKS:%=$(LOCK_DIR)/%.v)
 LOCKED_FLAGS = -DLOCKED +incdir+$(LOCK_DIR)
 
-# Key for locked runs: the correct key by default, KEY=none for an unprogrammed chip.
-KEY ?= $(LOCK_DIR)/key.hex
-KEY_FLAG = $(if $(filter none,$(KEY)),,+KEY=$(abspath $(KEY)))
+# Key for locked runs (see verilog/key_store.sv):
+#   KEY=chip (default)  a provisioned chip: OTP device share burned, board blob loaded
+#   KEY=none            an unprogrammed chip
+#   KEY=<file>          that key, loaded as the blob of a chip whose OTP is blank
+KEY ?= chip
+CHIP_FLAGS = +OTP=$(abspath $(LOCK_DIR)/chip_otp.hex) +BLOB=$(abspath $(LOCK_DIR)/chip_blob.hex)
+KEY_FLAG = $(if $(filter none,$(KEY)),,$(if $(filter chip,$(KEY)),$(CHIP_FLAGS),+BLOB=$(abspath $(KEY))))
 
 TROJANS = T1 T1B T2  # keep in sync with tools/lutlock/studies/trojans.py
 
@@ -157,6 +161,13 @@ test-decoder: build/decoder_tb
 	@build/decoder_tb > build/decoder_tb.out; grep "@@@" build/decoder_tb.out
 	@grep -q "decoder_tb PASSED" build/decoder_tb.out
 
+build/key_store_tb: test/key_store_tb.sv verilog/key_store.sv verilog/otp.sv | build
+	verilator --binary $(VFLAGS) --top-module key_store_tb --Mdir build/obj_key_store_tb -o ../key_store_tb \
+	    test/key_store_tb.sv verilog/key_store.sv verilog/otp.sv > build/key_store_tb.log 2>&1 || { cat build/key_store_tb.log; exit 1; }
+test-key-store: build/key_store_tb
+	@build/key_store_tb > build/key_store_tb.out; grep "@@@" build/key_store_tb.out
+	@grep -q "key_store_tb PASSED" build/key_store_tb.out
+
 # Formal proofs (Yosys): each block netlist == its RTL; the locked netlist with the correct key == RTL.
 equiv-gate: $(BLOCKS:%=synth/%.vg) synth/decoder.vg
 	@for m in decoder $(BLOCKS); do \
@@ -177,7 +188,7 @@ TRACES     = $(PROGRAMS:%=output_trace/%.out)
 
 $(LOCK_DIR)/key.hex: $(BLOCKS:%=synth/%.vg) verilog/lut.sv $(TRACES) $(LUTLOCK_PY) | build
 	$(RUN) -m lutlock.locking.lock_cpu
-$(BLOCKS:%=$(LOCK_DIR)/%_locked.v) $(BLOCKS:%=$(LOCK_DIR)/%.v): $(LOCK_DIR)/key.hex ;
+$(BLOCKS:%=$(LOCK_DIR)/%_locked.v) $(BLOCKS:%=$(LOCK_DIR)/%.v) $(LOCK_DIR)/chip_otp.hex $(LOCK_DIR)/chip_blob.hex: $(LOCK_DIR)/key.hex ;
 lock: $(LOCK_DIR)/key.hex
 
 block-metrics: $(BLOCKS:%=synth/%.vg) synth/decoder.vg | results
@@ -217,5 +228,5 @@ tools:
 
 FORCE:
 .PHONY: assemble_all simulate_all simulate_all.hsyn simulate_all.syn simulate_all.gate simulate_all.locked traces \
-        regress regress.hsyn regress.syn regress.gate regress.locked lint check-ctrl test-decoder equiv-gate \
+        regress regress.hsyn regress.syn regress.gate regress.locked lint check-ctrl test-decoder test-key-store equiv-gate \
         equiv-locked lock block-metrics pytest attack attack-summary wrongkey trojan clean burn nuke tools FORCE

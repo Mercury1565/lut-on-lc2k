@@ -70,8 +70,8 @@ These are the processor's lock targets: the **instruction decoder, ALU control a
 | Part | File | Behaviour |
 |---|---|---|
 | Blank LUT | `verilog/lut.sv` | `out = cfg[{c,b,a}]`. A LUT2 has 4 configuration bits, a LUT3 has 8. |
-| Key register | `verilog/key_reg.sv` | Serial shift register (`key_shift_en`, `key_si`), loaded MSB first while the core is held in reset. Reset clears it to **0**, never to the key. |
-| CPU ports | `verilog/cpu.sv` | Two new ports, `key_shift_en` and `key_si`. This is the only change to the processor's interface. |
+| Key store | `verilog/key_store.sv`, `verilog/otp.sv` | key = board blob XOR a device share held in a write-once OTP (§2.4). The key register resets to **0**, never to the key. |
+| CPU ports | `verilog/cpu.sv` | Four new ports, `key_shift_en`, `key_si`, `otp_burn` and `key_load`. This is the only change to the processor's interface. |
 
 The key bit order `cfg[{c,b,a}]` is identical in the Verilog, the Python simulator, the `.bench` export and the key file, and tests check this.
 
@@ -88,11 +88,75 @@ The key bit order `cfg[{c,b,a}]` is identical in the Verilog, the Python simulat
 3. **Place:** choose N gates following rules 1–4 (see §3).
 4. **Lock:** replace each chosen gate with a LUT whose configuration bits come from a new `key` input. The correct key is simply each replaced gate's truth table.
 5. **Verify before writing anything:** simulation on random vectors and on all traced cycles, a SAT proof that the locked block with the correct key equals the original, a check that the all-zero key differs, and a `.bench` round trip.
-6. **Write** `build/lock/`: the locked netlists, drop-in wrappers, `key.hex`, `key_layout.svh`, `lock.json` and `.bench` files.
+6. **Write** `build/lock/`: the locked netlists, drop-in wrappers, `key.hex`, `key_layout.svh`, `lock.json` and `.bench` files, plus one provisioned chip for simulation (`chip_otp.hex`, `chip_blob.hex`; §2.4).
 
 The netlist the foundry receives contains LUTs named `lut_0`, `lut_1`, … with no comments and no original cell names.
 
 **Deployed lock:** `ctrl_id` gets 8 LUT2s and `ctrl_com` gets 4 LUT2s, for **48 key bits**. Logic depth is unchanged (14 → 14, 10 → 10), there are 0 adjacent LUT pairs, and the area cost is +15 % / +20 % of these blocks. The rules would allow up to about 31 and 13 LUTs.
+
+### 2.4 Key storage
+
+The LUTs are only as secret as the key that configures them. The simplest key storage, a 48-bit shift register that loads the key through two pins at every power-up, leaks the key in three ways:
+
+- **Pins.** A chip forgets its key at power-off, so the key would sit next to every chip (in board flash) and cross the pins in plain form at every boot. A logic analyser reads all 48 bits.
+- **Power.** Shifting the key in bit by bit makes each clock's switching activity reveal one key bit (Hamming-weight model) or whether two neighbouring key bits differ (Hamming-distance model). One clean power trace gives the whole key.
+- **Overwrite.** A shift port that works at any time lets the running key be replaced.
+
+The key store avoids all three by splitting the key into two **shares**, each of which alone is uniformly random:
+
+**Step 1: in the trusted lab, once per chip.**
+
+```
+ lab computer                                  chip
+┌───────────────────────────┐                ┌──────────────────────────────────────────┐
+│ D = new random value      │── D, 1 bit ───▶│ share register ── otp_burn ──▶ OTP (= D) │
+│ B = key XOR D             │   per clock    │                    (burned once)         │
+└─────────────┬─────────────┘  (pin key_si)  └──────────────────────────────────────────┘
+              │ B
+              ▼
+ board flash (= B; D and the key are not kept on the board)
+```
+
+**Step 2: at every power-up, in the field.**
+
+```
+ board                                         chip (reset held)
+┌───────────────────┐                        ┌──────────────────────────────────────────┐
+│ board flash (= B) │── B, 1 bit per clock ─▶│ share register (= B) ──┐                 │
+└───────────────────┘      (pin key_si)      │                        XOR ◀── OTP (= D) │
+                                             │                         │                │
+                                             │                key_load │ one cycle      │
+                                             │                         ▼                │
+                                             │ key register (= B XOR D = key) ──▶ LUTs  │
+                                             └──────────────────────────────────────────┘
+```
+
+Arrows are labelled with the value they carry; `key_si` is the pin the value travels on, and `otp_burn` and `key_load` are control pins that trigger a step.
+
+| Port | Use |
+|---|---|
+| `key_shift_en`, `key_si` | shift a share in, MSB first (the lab shifts D, the boot sequence shifts B) |
+| `otp_burn` | burn the shifted-in share into the OTP; works once per chip |
+| `key_load` | while reset is held, the key register takes B XOR OTP; otherwise reset clears it to 0 |
+
+Properties, each checked by `make test-key-store` (8 checks, which fail on a rewritable-OTP or a load-outside-reset mutant) or by the regression:
+
+- The key never crosses a pin. Only D (in the trusted lab) and B (at boot) do.
+- The key register reads 0 while a share shifts in, then takes the whole key in **one cycle**. In the Hamming-weight or Hamming-distance model that load reveals only how many key bits are 1: about 4 bits of information on average (4.6 for the deployed key), not the 48-bit key.
+- The OTP can be burned once. The key register changes only during reset.
+- A blob copied onto a fresh chip (blank OTP) does not work: `make regress.locked KEY=build/lock/chip_blob.hex` fails 36/36.
+
+**Cost.** At 48 bits the key store synthesizes to 194 cells: 48 key flops, 48 share flops, 48 XORs and the 49-bit OTP model (in silicon, an antifuse macro). A plain key register would be 48 flops.
+
+**What it does not fix:**
+
+| Threat | Why not |
+|---|---|
+| Scan chain | There is no scan insertion in this flow. A real flow must keep the key store and the OTP off the scan chain (or clear them in test mode). |
+| Probing the running chip | The LUTs need a constant configuration, so the plain key sits in 48 flip-flops while the chip runs. Only physical hardening (an active shield) raises the cost. |
+| A foundry Trojan on the key path | The foundry builds the key store too. |
+| A foundry that has learned the key once | Every chip shares one mask set and one key, so masks with the key hard-wired would work. |
+| The SAT attack | It needs a working chip, not the stored key. On this processor it still recovers a working key in about 0.04 s (§5.2). |
 
 ---
 
@@ -114,13 +178,13 @@ Four strategies were implemented and compared (`tools/lutlock/locking/placement.
 How the rules are implemented:
 - **Rule 1:** outputs are visited in strategy order. Inside a cone, gates that feed fewer outputs are tried first.
 - **Rule 2:** among those, gates whose workload p1 is farther from 0.5 win.
-- **Rule 3:** a gate is rejected if it drives, or is driven by, a LUT. This check also looks **through inverters and buffers**: an earlier version allowed LUT → NOT → LUT, but an inverter folds into a LUT for free.
+- **Rule 3:** a gate is rejected if it drives, or is driven by, a LUT. This check also looks **through inverters and buffers**, so LUT → NOT → LUT is rejected too: an inverter folds into a LUT for free.
 - **Rule 4:** unit-delay timing, where a LUT2 costs 2 levels and a LUT3 costs 3. A gate is allowed only if the block's depth stays within budget (by default, unchanged).
 
 ### 3.2 Design choices that were rejected
 
 - **Keeping the control logic spread over the pipeline stages.** There would be no small, self-contained block to lock, and a gate-level tool could not tell control gates from adder gates. Hence the Phase 1 refactor.
-- **Signal probability from uniform random inputs.** It does not reflect real behaviour. Workload traces replaced it.
+- **Signal probability from uniform random inputs.** It does not reflect real behaviour, so workload traces are used instead.
 - **Treating "recovered key == real key" as attack success.** Many different keys implement the same function. Success is judged by **proven functional equivalence** instead (§4.3).
 
 ---
@@ -137,9 +201,10 @@ There are 36 LC2K programs: 33 programs and 3 directed tests (`illegal_op`; `tro
 | Half-synthesized | RTL `cpu.sv` + synthesized pipeline stages | `make regress.hsyn` | 36/36 |
 | Synthesized | the whole CPU as a Yosys gate netlist | `make regress.syn` | 36/36 |
 | Gate drop-in | RTL CPU + gate-level `ctrl_id`/`ctrl_com` | `make regress.gate` | 36/36 |
-| Locked, correct key | RTL CPU + **locked** `ctrl_id`/`ctrl_com`, key shifted in at reset | `make regress.locked` | 36/36 |
+| Locked, provisioned chip | RTL CPU + **locked** `ctrl_id`/`ctrl_com`; the OTP share is burned and the board blob loaded during reset | `make regress.locked` | 36/36 |
 | Locked, no key | unprogrammed chip (key register = 0) | `make regress.locked KEY=none` | 0/36 |
-| Locked, wrong key | any other key file | `make regress.locked KEY=<file>` | 0/36 |
+| Locked, blob only | the board blob on a chip with a blank OTP | `make regress.locked KEY=build/lock/chip_blob.hex` | 0/36 |
+| Locked, any key file | that key loaded on a blank-OTP chip (the correct `key.hex` passes, any other key fails) | `make regress.locked KEY=<file>` | 0/36 |
 
 ### 4.2 Formal proofs
 
@@ -270,6 +335,7 @@ Two limits apply whatever the placement:
 - The LC2K ISA is public, which is what makes the bypass possible.
 - The SAT attack was cross-checked by brute force on `c17` and by two independent equivalence checkers, but not against the reference `sld` tool.
 - Attack timings come from parallel jobs on one machine. The gaps that drive the conclusions are at least 10×.
+- Key storage (§2.4) closes the pin, board-flash, serial-load power and overwrite leaks. It is modelled in simulation only (the OTP is a behavioural model), and it does not protect the key once it is loaded: scan, probing and a foundry Trojan remain open.
 
 ---
 
@@ -281,6 +347,7 @@ Run these on the Mac with at most 4 parallel jobs. Run the attack grid on a larg
 make -j4 regress regress.gate regress.hsyn regress.syn   # functional builds, 36/36 each
 make lock && make -j4 regress.locked                     # lock the CPU, run with the correct key
 make -j4 regress.locked KEY=none                         # unprogrammed chip: 0/36
+make test-key-store                                      # key storage: OTP share + board blob
 make equiv-gate equiv-locked pytest                      # formal proofs and model tests
 make attack-summary                                      # SAT-attack table from results/attack.csv
 make attack                                              # re-run the grid (hours; JOBS in attack_grid.py)
@@ -293,4 +360,4 @@ make trojan                                              # Trojan simulation + n
 | SAT-attack grid | `results/attack.csv` |
 | Wrong-key study | `results/wrongkey.csv` |
 | Block metrics | `results/block_metrics.csv` |
-| Deployed lock (contains the key) | `build/lock/` |
+| Deployed lock (contains the key and the simulated chip's shares) | `build/lock/` |
