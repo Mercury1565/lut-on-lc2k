@@ -30,14 +30,14 @@ from ..locking.metrics import uniform_p1, workload_p1
 from ..locking.placement import place
 
 # ---- settings ----
-CIRCUIT = "c432"  # an ISCAS-85 name (benchmarks/iscas85/<name>.bench) or ctrl_id | ctrl_com | decoder
+CIRCUIT = "c432"  # an ISCAS-85 name (benchmarks/iscas85/<name>.bench) or a netlist synth/<name>.json
 STRATEGY = "lutlock_wide"
 N_LUTS = 16
 SEED = 1
 MAX_DIPS = None  # give up after this many DIPs; None = run to the end
 ROOT = "."  # project root
 
-CPU_BLOCKS = ("ctrl_id", "ctrl_com", "decoder")
+TRACED_BLOCKS = ("ctrl_id", "ctrl_com")  # p1 from the workload traces (output_trace/)
 SOLVER = "Cadical153"
 
 
@@ -394,12 +394,16 @@ def attack_locked(
 
 def load_circuit(name: str, root: str = "."):
     """Returns (netlist, p1, description of where p1 came from).
-    ISCAS circuits and the decoder use uniform random inputs; ctrl_* use the workload traces.
+
+    A Yosys netlist synth/<name>.json if there is one (flip-flops cut at the scan chain),
+    otherwise the ISCAS-85 benchmark. ctrl_id and ctrl_com get p1 from the workload traces;
+    everything else from uniform random inputs.
     """
-    if name in CPU_BLOCKS:
-        nl = Netlist.from_yosys_json(os.path.join(root, "synth", f"{name}.json"))
+    json_path = os.path.join(root, "synth", f"{name}.json")
+    if os.path.exists(json_path):
+        nl = Netlist.from_yosys_json(json_path, scan_cut=True)
         trace_dir = os.path.join(root, "output_trace")
-        if name != "decoder" and os.path.isdir(trace_dir):
+        if name in TRACED_BLOCKS and os.path.isdir(trace_dir):
             p1, n_cycles = workload_p1(nl, trace_dir, name)
             return nl, p1, f"workload ({n_cycles} cycles)"
         return nl, uniform_p1(nl), "uniform"

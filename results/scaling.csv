@@ -1,0 +1,329 @@
+circuit,gates,pis,pos,strategy,n_req,n_placed,key_bits,seed,status,dips,time_s,timeout_s,mem_mb,key_equivalent,key_bit_equal,key_hamming,depth_before,depth_after,adj_pairs,p1_source,vars,clauses
+cpu_scan,9811,1243,1399,lutlock,294,294,1184,1,solved,119,15.65,3600,208.9,True,False,1,75,75,0,uniform,51225,299445
+cpu_scan,9811,1243,1399,lutlock_fill,294,294,1336,1,solved,155,24.907,3600,209.1,True,False,183,75,75,0,uniform,70318,409944
+cpu_scan,9811,1243,1399,lutlock,491,491,1972,1,solved,233,31.122,3600,208.9,True,False,1,75,75,0,uniform,51749,421415
+cpu_scan,9811,1243,1399,lutlock_fill,491,491,2256,1,solved,242,48.334,3600,225.0,True,False,217,75,75,0,uniform,179307,983753
+cpu_scan,9811,1243,1399,random,491,491,2556,4,solved,514,80.483,3600,189.3,True,False,90,75,77,36,uniform,265245,1576707
+cpu_scan,9811,1243,1399,random,491,491,2476,3,solved,526,84.375,3600,192.2,True,False,58,75,82,55,uniform,278880,1710411
+cpu_scan,9811,1243,1399,random,491,491,2584,5,solved,521,84.386,3600,189.3,True,False,129,75,78,41,uniform,261380,1560750
+cpu_scan,9811,1243,1399,random,294,294,1568,1,solved,437,57.584,3600,152.4,True,False,11,75,77,10,uniform,101435,645277
+cpu_scan,9811,1243,1399,random,491,491,2612,1,solved,633,97.846,3600,188.6,True,False,56,75,77,34,uniform,256952,1611290
+cpu_scan,9811,1243,1399,lutlock,196,196,788,1,solved,95,14.49,3600,209.0,True,True,0,75,75,0,uniform,37877,206575
+cpu_scan,9811,1243,1399,random,294,294,1488,3,solved,378,50.189,3600,149.6,True,False,41,75,78,14,uniform,92597,628873
+cpu_scan,9811,1243,1399,lutlock_fill,196,196,884,1,solved,127,19.903,3600,209.0,True,False,103,75,75,0,uniform,55354,300995
+cpu_scan,9811,1243,1399,random,294,294,1520,2,solved,579,76.199,3600,161.9,True,False,40,75,77,18,uniform,145322,940595
+cpu_scan,9811,1243,1399,random,491,491,2544,2,solved,802,127.443,3600,202.3,True,False,123,75,78,34,uniform,321562,2076709
+cpu_scan,9811,1243,1399,random,294,294,1540,4,solved,362,48.746,3600,149.6,True,False,26,75,77,8,uniform,89638,582744
+stage_com,2123,566,154,lutlock,106,106,428,1,solved,81,1.927,3600,143.5,True,True,0,69,69,0,uniform,5591,26567
+cpu_scan,9811,1243,1399,random,294,294,1560,5,solved,381,51.481,3600,154.6,True,False,40,75,77,7,uniform,112821,700702
+stage_com,2123,566,154,lutlock_fill,106,106,472,1,solved,97,2.906,3600,143.5,True,False,39,69,69,0,uniform,17964,90812
+stage_com,2123,566,154,random,106,106,480,1,solved,210,5.026,3600,143.5,True,False,15,69,74,10,uniform,13425,74835
+cpu_scan,9811,1243,1399,random,196,196,1056,1,solved,364,38.533,3600,144.7,True,False,14,75,77,4,uniform,56645,385518
+stage_com,2123,566,154,random,106,106,476,2,solved,130,2.32,3600,143.5,True,False,12,69,73,7,uniform,10522,54830
+cpu_scan,9811,1243,1399,random,196,196,1000,2,solved,321,36.404,3600,144.7,True,False,22,75,76,4,uniform,57324,345005
+stage_com,2123,566,154,random,106,106,480,4,solved,181,4.507,3600,143.5,True,False,11,69,74,5,uniform,9870,51656
+stage_com,2123,566,154,random,106,106,488,5,solved,193,4.434,3600,143.5,True,False,23,69,73,10,uniform,13818,82817
+cpu_scan,9811,1243,1399,random,196,196,984,3,solved,322,32.418,3600,144.7,True,False,17,75,76,4,uniform,43823,325290
+cpu_scan,9811,1243,1399,random,196,196,1028,4,solved,252,32.369,3600,144.7,True,False,16,75,75,4,uniform,44502,303143
+stage_com,2123,566,154,random,106,106,460,3,solved,540,11.378,3600,143.5,True,False,24,69,74,11,uniform,13323,103530
+cpu_scan,9811,1243,1399,lutlock_wide,98,98,392,1,solved,136,9.493,3600,209.0,True,False,12,75,75,0,uniform,23561,104771
+cpu_scan,9811,1243,1399,lutlock,98,98,396,1,solved,74,11.023,3600,208.9,True,True,0,75,75,0,uniform,22537,96867
+cpu_scan,9811,1243,1399,lutlock_fill,98,98,428,1,solved,90,13.948,3600,208.7,True,False,38,75,75,0,uniform,32727,158853
+cpu_scan,9811,1243,1399,random,196,196,1032,5,solved,365,43.503,3600,144.7,True,False,24,75,77,1,uniform,62692,411817
+mult16,1508,32,32,lutlock,75,75,300,1,solved,51,2.289,3600,143.5,True,False,1,63,63,0,uniform,13684,61275
+cpu_scan,9811,1243,1399,random,98,98,528,2,solved,191,23.071,3600,144.7,True,False,16,75,75,2,uniform,23059,135608
+cpu_scan,9811,1243,1399,random,98,98,540,1,solved,260,27.737,3600,144.7,True,False,3,75,75,0,uniform,30372,204536
+cpu_scan,9811,1243,1399,random,98,98,508,4,solved,182,19.282,3600,144.6,True,False,4,75,75,0,uniform,22347,138096
+cpu_scan,9811,1243,1399,random,98,98,504,5,solved,168,18.88,3600,144.7,True,False,5,75,77,0,uniform,31805,193726
+cpu_scan,9811,1243,1399,random,98,98,500,3,solved,203,23.353,3600,144.7,True,False,5,75,75,0,uniform,26682,178578
+mult16,1508,32,32,random,75,75,300,3,solved,31,15.537,3600,143.5,True,True,0,63,66,3,uniform,21770,81265
+mult16,1508,32,32,random,75,75,300,2,solved,36,19.728,3600,143.5,True,False,8,63,66,3,uniform,24439,91737
+mult16,1508,32,32,random,75,75,300,1,solved,31,20.978,3600,143.5,True,False,8,63,67,3,uniform,22873,85126
+stage_com,2123,566,154,lutlock,64,64,256,1,solved,38,0.698,3600,143.5,True,True,0,69,69,0,uniform,4124,15133
+stage_com,2123,566,154,lutlock_wide,64,64,260,1,solved,80,1.924,3600,143.5,True,False,8,69,69,0,uniform,9455,43022
+stage_com,2123,566,154,lutlock_fill,64,64,284,1,solved,88,2.644,3600,143.5,True,False,36,69,69,0,uniform,10859,51169
+stage_com,2123,566,154,random,64,64,292,2,solved,110,2.79,3600,143.5,True,False,8,69,71,2,uniform,5214,22543
+stage_com,2123,566,154,random,64,64,292,1,solved,122,3.333,3600,143.5,True,False,7,69,72,1,uniform,6448,29781
+stage_com,2123,566,154,random,64,64,288,4,solved,142,2.217,3600,143.5,True,False,13,69,73,2,uniform,6264,28283
+mult16,1508,32,32,random,75,75,300,4,solved,28,24.795,3600,143.5,True,False,6,63,67,6,uniform,19070,72129
+mult16,1508,32,32,lutlock,45,45,180,1,solved,32,0.698,3600,143.5,True,False,1,63,63,0,uniform,4301,19258
+stage_com,2123,566,154,random,64,64,296,5,solved,99,2.486,3600,143.5,True,False,13,69,71,6,uniform,7766,40158
+stage_com,2123,566,154,random,64,64,280,3,solved,316,8.086,3600,143.5,True,False,7,69,73,2,uniform,8497,55882
+mult16,1508,32,32,random,75,75,300,5,solved,24,22.776,3600,143.5,True,False,7,63,67,6,uniform,18655,68386
+mult16,1508,32,32,random,45,45,180,1,solved,18,7.983,3600,143.5,True,False,8,63,64,1,uniform,12049,43120
+mult16,1508,32,32,random,45,45,180,3,solved,24,5.533,3600,143.5,True,False,1,63,66,1,uniform,12778,46395
+mult16,1508,32,32,random,45,45,180,2,solved,24,13.688,3600,143.5,True,False,1,63,65,1,uniform,13669,49241
+mult16,1508,32,32,random,45,45,180,4,solved,29,7.913,3600,143.5,True,False,7,63,66,1,uniform,14688,53868
+stage_com,2123,566,154,lutlock,42,42,168,1,solved,19,0.526,3600,143.5,True,True,0,69,69,0,uniform,3787,11628
+stage_com,2123,566,154,lutlock_fill,42,42,184,1,solved,63,2.038,3600,143.5,True,False,13,69,69,0,uniform,8032,33402
+mult16,1508,32,32,random,45,45,180,5,solved,26,7.539,3600,143.5,True,True,0,63,67,5,uniform,15727,56492
+stage_com,2123,566,154,lutlock_wide,42,42,172,1,solved,87,2.438,3600,143.5,True,False,8,69,69,0,uniform,7110,30913
+stage_com,2123,566,154,random,42,42,196,1,solved,86,1.84,3600,143.5,True,False,7,69,72,1,uniform,5502,22135
+stage_com,2123,566,154,random,42,42,188,2,solved,91,1.885,3600,143.5,True,False,1,69,71,1,uniform,4832,20087
+stage_com,2123,566,154,random,42,42,184,3,solved,156,3.156,3600,143.5,True,False,5,69,71,0,uniform,5265,25012
+stage_com,2123,566,154,random,42,42,192,4,solved,95,2.418,3600,143.5,True,False,3,69,72,1,uniform,4593,18414
+stage_com,2123,566,154,random,42,42,200,5,solved,77,2.012,3600,143.5,True,False,18,69,70,3,uniform,6345,30137
+mult12,812,24,24,lutlock,41,41,164,1,solved,32,1.358,3600,143.5,True,True,0,45,45,0,uniform,5248,23404
+mult16,1508,32,32,lutlock_fill,45,45,180,1,solved,31,45.539,3600,143.5,True,False,19,63,63,0,uniform,8670,33694
+mult12,812,24,24,lutlock_wide,41,41,164,1,solved,40,8.388,3600,143.5,True,True,0,45,45,0,uniform,8704,32847
+mult12,812,24,24,random,41,41,164,1,solved,28,5.92,3600,143.5,True,False,6,45,50,4,uniform,9117,35276
+mult12,812,24,24,random,41,41,164,3,solved,21,3.125,3600,143.5,True,False,3,45,47,5,uniform,7521,28429
+mult12,812,24,24,random,41,41,164,2,solved,19,6.804,3600,143.5,True,False,19,45,46,4,uniform,7871,28198
+mult12,812,24,24,random,41,41,164,4,solved,19,5.816,3600,143.5,True,True,0,45,47,1,uniform,8516,30846
+mult12,812,24,24,random,41,41,164,5,solved,28,5.371,3600,143.5,True,False,9,45,48,4,uniform,9422,35527
+mult16,1508,32,32,lutlock,30,30,120,1,solved,26,0.531,3600,143.5,True,False,1,63,63,0,uniform,1945,7596
+mult16,1508,32,32,lutlock_fill,30,30,120,1,solved,24,1.233,3600,143.5,True,False,1,63,63,0,uniform,5883,21999
+mult16,1508,32,32,lutlock_wide,30,30,120,1,solved,36,4.514,3600,143.5,True,True,0,63,63,0,uniform,8449,28691
+mult16,1508,32,32,random,30,30,120,1,solved,18,8.327,3600,143.5,True,True,0,63,63,0,uniform,8381,29628
+mult16,1508,32,32,random,30,30,120,2,solved,25,5.951,3600,143.5,True,False,3,63,65,1,uniform,10275,36942
+mult16,1508,32,32,random,30,30,120,3,solved,21,4.596,3600,143.5,True,True,0,63,64,0,uniform,9021,32496
+mult16,1508,32,32,random,30,30,120,4,solved,25,7.639,3600,143.5,True,True,0,63,65,0,uniform,10527,37762
+alu32,511,98,33,lutlock,26,26,104,1,solved,6,0.064,3600,143.5,True,True,0,66,66,0,uniform,921,2566
+alu32,511,98,33,lutlock_fill,26,26,108,1,solved,35,0.148,3600,143.5,True,False,16,66,66,0,uniform,1977,7286
+alu32,511,98,33,lutlock_wide,26,26,108,1,solved,36,0.171,3600,143.5,True,False,2,66,66,0,uniform,2487,7931
+alu32,511,98,33,random,26,26,104,1,solved,35,0.256,3600,143.5,True,False,8,66,71,3,uniform,1394,5652
+alu32,511,98,33,random,26,26,108,2,solved,81,0.512,3600,143.5,True,False,10,66,71,3,uniform,1511,7286
+mult16,1508,32,32,random,30,30,120,5,solved,21,6.927,3600,143.5,True,True,0,63,66,0,uniform,9805,34646
+alu32,511,98,33,random,26,26,112,3,solved,102,0.578,3600,143.5,True,False,16,66,66,4,uniform,1892,8919
+alu32,511,98,33,random,26,26,112,4,solved,42,0.182,3600,143.5,True,False,7,66,71,1,uniform,1486,6042
+alu32,511,98,33,random,26,26,104,5,solved,84,0.373,3600,143.5,True,False,4,66,67,1,uniform,1652,7406
+mult12,812,24,24,lutlock,24,24,96,1,solved,27,0.274,3600,143.5,True,True,0,45,45,0,uniform,1147,4722
+mult12,812,24,24,lutlock_fill,24,24,96,1,solved,27,0.468,3600,143.5,True,True,0,45,45,0,uniform,4141,15611
+mult12,812,24,24,lutlock_wide,24,24,96,1,solved,26,0.902,3600,143.5,True,True,0,45,45,0,uniform,5056,17008
+mult12,812,24,24,random,24,24,96,2,solved,19,1.356,3600,143.5,True,False,2,45,45,2,uniform,5914,20786
+mult12,812,24,24,random,24,24,96,1,solved,19,2.159,3600,143.5,True,False,9,45,49,1,uniform,4371,16342
+mult12,812,24,24,random,24,24,96,3,solved,19,2.471,3600,143.5,True,False,1,45,45,2,uniform,5044,18333
+mult12,812,24,24,random,24,24,96,4,solved,18,4.497,3600,143.5,True,False,1,45,47,0,uniform,5527,19793
+stage_com,2123,566,154,lutlock,21,21,84,1,solved,16,0.434,3600,143.5,True,True,0,69,69,0,uniform,3175,9277
+mult12,812,24,24,random,24,24,96,5,solved,22,4.422,3600,143.5,True,False,1,45,47,2,uniform,5176,19161
+stage_com,2123,566,154,lutlock_fill,21,21,92,1,solved,40,1.211,3600,143.5,True,False,11,69,69,0,uniform,5448,21751
+stage_com,2123,566,154,lutlock_wide,21,21,88,1,solved,64,1.554,3600,143.5,True,True,0,69,69,0,uniform,3849,13709
+stage_com,2123,566,154,random,21,21,96,1,solved,54,1.442,3600,143.5,True,False,3,69,71,0,uniform,4190,15409
+stage_com,2123,566,154,random,21,21,100,2,solved,65,0.928,3600,143.5,True,False,2,69,70,1,uniform,3850,12957
+mult12,812,24,24,lutlock_fill,41,41,164,1,solved,31,59.375,3600,143.5,True,True,0,45,45,0,uniform,7101,27835
+stage_com,2123,566,154,random,21,21,92,3,solved,69,1.384,3600,143.5,True,False,3,69,71,0,uniform,4056,13922
+mult8,342,16,16,lutlock,17,17,68,1,solved,23,0.154,3600,143.5,True,True,0,30,30,0,uniform,617,2681
+stage_com,2123,566,154,random,21,21,100,4,solved,58,0.897,3600,143.5,True,False,2,69,71,0,uniform,3940,13754
+mult8,342,16,16,lutlock_fill,17,17,68,1,solved,16,0.129,3600,143.5,True,False,8,30,30,0,uniform,1606,6193
+mult8,342,16,16,lutlock_wide,17,17,68,1,solved,25,0.371,3600,143.5,True,True,0,30,30,0,uniform,2924,9992
+stage_com,2123,566,154,random,21,21,96,5,solved,49,1.274,3600,143.5,True,False,11,69,69,1,uniform,3809,13213
+mult8,342,16,16,random,17,17,68,1,solved,20,0.253,3600,143.5,True,False,1,30,32,1,uniform,2283,8422
+mult8,342,16,16,random,17,17,68,2,solved,18,1.088,3600,143.5,True,False,2,30,32,0,uniform,2753,10055
+mult8,342,16,16,random,17,17,68,3,solved,14,0.916,3600,143.5,True,True,0,30,32,1,uniform,2205,8160
+mult8,342,16,16,random,17,17,68,4,solved,17,0.869,3600,143.5,True,True,0,30,31,1,uniform,2473,9261
+mult12,812,24,24,lutlock,16,16,64,1,solved,14,0.088,3600,143.5,True,True,0,45,45,0,uniform,1089,3882
+mult12,812,24,24,lutlock_fill,16,16,64,1,solved,17,0.26,3600,143.5,True,False,8,45,45,0,uniform,2398,8681
+mult12,812,24,24,lutlock_wide,16,16,64,1,solved,23,0.373,3600,143.5,True,True,0,45,45,0,uniform,3256,11004
+mult8,342,16,16,random,17,17,68,5,solved,19,0.977,3600,143.5,True,True,0,30,31,1,uniform,2816,10367
+mult12,812,24,24,random,16,16,64,2,solved,15,1.325,3600,143.5,True,False,1,45,45,1,uniform,4175,14433
+mult12,812,24,24,random,16,16,64,3,solved,15,1.365,3600,143.5,True,False,1,45,45,0,uniform,3704,13036
+mult12,812,24,24,random,16,16,64,5,solved,19,1.196,3600,143.5,True,False,1,45,46,1,uniform,3777,13563
+mult12,812,24,24,random,16,16,64,1,solved,17,3.661,3600,143.5,True,False,1,45,47,0,uniform,3031,10955
+alu32,511,98,33,lutlock,15,15,60,1,solved,7,0.066,3600,143.5,True,True,0,66,66,0,uniform,791,2213
+alu32,511,98,33,lutlock_wide,15,15,64,1,solved,28,0.111,3600,143.5,True,False,1,66,66,0,uniform,1481,4528
+alu32,511,98,33,lutlock_fill,15,15,60,1,solved,29,0.186,3600,143.5,True,False,11,66,66,0,uniform,1219,3976
+alu32,511,98,33,random,15,15,60,1,solved,22,0.118,3600,143.5,True,False,1,66,69,0,uniform,1035,3491
+alu32,511,98,33,random,15,15,60,2,solved,31,0.234,3600,143.5,True,False,3,66,69,1,uniform,1130,3796
+alu32,511,98,33,random,15,15,68,3,solved,33,0.159,3600,143.5,True,True,0,66,66,1,uniform,1188,4423
+alu32,511,98,33,random,15,15,60,5,solved,32,0.153,3600,143.5,True,False,2,66,67,1,uniform,1116,4048
+alu32,511,98,33,random,15,15,60,4,solved,41,0.274,3600,143.5,True,False,5,66,70,0,uniform,1154,4491
+mult16,1508,32,32,lutlock,15,15,60,1,solved,20,0.352,3600,143.5,True,True,0,63,63,0,uniform,1835,6602
+mult16,1508,32,32,lutlock_fill,15,15,60,1,solved,19,0.425,3600,143.5,True,True,0,63,63,0,uniform,3377,12136
+mult12,812,24,24,random,16,16,64,4,solved,21,4.836,3600,143.5,True,True,0,45,46,0,uniform,4805,17034
+mult16,1508,32,32,lutlock_wide,15,15,60,1,solved,21,0.735,3600,143.5,True,True,0,63,63,0,uniform,4047,13735
+mult16,1508,32,32,random,15,15,60,1,solved,15,1.698,3600,143.5,True,True,0,63,63,0,uniform,4172,14500
+mult16,1508,32,32,random,15,15,60,2,solved,15,1.979,3600,143.5,True,False,3,63,63,0,uniform,4243,15085
+mult16,1508,32,32,random,15,15,60,3,solved,17,2.257,3600,143.5,True,True,0,63,63,0,uniform,4318,15468
+alu16,254,50,17,lutlock,13,13,52,1,solved,6,0.024,3600,143.5,True,True,0,34,34,0,uniform,460,1255
+alu16,254,50,17,lutlock_fill,13,13,56,1,solved,20,0.054,3600,143.5,True,True,0,34,34,0,uniform,894,3110
+alu16,254,50,17,lutlock_wide,13,13,52,1,solved,16,0.076,3600,143.5,True,True,0,34,34,0,uniform,865,2554
+alu16,254,50,17,random,13,13,56,1,solved,23,0.066,3600,143.5,True,False,15,34,36,0,uniform,688,2397
+alu16,254,50,17,random,13,13,60,2,solved,54,0.113,3600,143.5,True,False,1,34,35,1,uniform,838,3284
+alu16,254,50,17,random,13,13,52,3,solved,30,0.118,3600,143.5,True,False,8,34,35,1,uniform,867,3388
+alu16,254,50,17,random,13,13,64,4,solved,31,0.121,3600,143.5,True,False,2,34,35,1,uniform,948,3850
+mult16,1508,32,32,random,15,15,60,5,solved,15,1.86,3600,143.5,True,True,0,63,63,0,uniform,4095,14417
+alu16,254,50,17,random,13,13,52,5,solved,23,0.087,3600,143.5,True,False,3,34,35,0,uniform,546,1707
+alu32,511,98,33,lutlock,10,10,40,1,solved,7,0.061,3600,143.5,True,True,0,66,66,0,uniform,731,2026
+alu32,511,98,33,lutlock_wide,10,10,44,1,solved,24,0.097,3600,143.5,True,True,0,66,66,0,uniform,1072,3171
+alu32,511,98,33,lutlock_fill,10,10,40,1,solved,22,0.134,3600,143.5,True,False,3,66,66,0,uniform,832,2486
+alu32,511,98,33,random,10,10,40,1,solved,16,0.128,3600,143.5,True,False,1,66,69,0,uniform,946,3165
+alu32,511,98,33,random,10,10,40,2,solved,21,0.156,3600,143.5,True,False,1,66,68,0,uniform,962,3361
+alu32,511,98,33,random,10,10,44,3,solved,21,0.083,3600,143.5,True,False,6,66,66,1,uniform,939,3083
+alu32,511,98,33,random,10,10,40,4,solved,19,0.158,3600,143.5,True,False,2,66,69,0,uniform,1007,3398
+alu32,511,98,33,random,10,10,40,5,solved,23,0.11,3600,143.5,True,False,1,66,66,1,uniform,850,2663
+mult8,342,16,16,lutlock,10,10,40,1,solved,13,0.097,3600,143.5,True,True,0,30,30,0,uniform,460,1561
+mult8,342,16,16,lutlock_fill,10,10,40,1,solved,15,0.155,3600,143.5,True,False,8,30,30,0,uniform,975,3648
+mult8,342,16,16,lutlock_wide,10,10,40,1,solved,17,0.17,3600,143.5,True,True,0,30,30,0,uniform,1314,4481
+mult16,1508,32,32,random,15,15,60,4,solved,14,5.921,3600,143.5,True,True,0,63,64,0,uniform,4394,15352
+mult8,342,16,16,random,10,10,40,1,solved,12,0.572,3600,143.5,True,True,0,30,32,0,uniform,1183,4256
+mult8,342,16,16,random,10,10,40,3,solved,13,0.537,3600,143.5,True,True,0,30,31,0,uniform,1178,4390
+mult8,342,16,16,random,10,10,40,2,solved,13,0.878,3600,143.5,True,True,0,30,31,0,uniform,1553,5529
+alu16,254,50,17,lutlock,8,8,32,1,solved,5,0.038,3600,143.5,True,True,0,34,34,0,uniform,402,1082
+mult8,342,16,16,random,10,10,40,4,solved,18,0.687,3600,143.5,True,True,0,30,31,0,uniform,1894,6861
+mult8,342,16,16,random,10,10,40,5,solved,16,0.543,3600,143.5,True,True,0,30,30,1,uniform,1481,5383
+alu16,254,50,17,lutlock_fill,8,8,32,1,solved,12,0.097,3600,143.5,True,False,1,34,34,0,uniform,527,1629
+alu16,254,50,17,lutlock_wide,8,8,32,1,solved,21,0.05,3600,143.5,True,False,1,34,34,0,uniform,656,1925
+alu16,254,50,17,random,8,8,36,1,solved,19,0.089,3600,143.5,True,True,0,34,35,0,uniform,552,1804
+alu16,254,50,17,random,8,8,40,2,solved,19,0.098,3600,143.5,True,True,0,34,34,1,uniform,586,1980
+alu16,254,50,17,random,8,8,32,3,solved,16,0.042,3600,143.5,True,True,0,34,35,0,uniform,501,1623
+alu16,254,50,17,random,8,8,40,4,solved,18,0.095,3600,143.5,True,True,0,34,35,0,uniform,584,1984
+alu16,254,50,17,random,8,8,32,5,solved,10,0.035,3600,143.5,True,False,2,34,35,0,uniform,446,1310
+mult12,812,24,24,lutlock,8,8,32,1,solved,12,0.149,3600,143.5,True,True,0,45,45,0,uniform,1011,3450
+mult12,812,24,24,lutlock_wide,8,8,32,1,solved,12,0.18,3600,143.5,True,True,0,45,45,0,uniform,1955,6606
+mult12,812,24,24,lutlock_fill,8,8,32,1,solved,10,0.29,3600,143.5,True,True,0,45,45,0,uniform,1316,4516
+mult12,812,24,24,random,8,8,32,1,solved,12,0.999,3600,143.5,True,True,0,45,47,0,uniform,1641,5652
+mult12,812,24,24,random,8,8,32,3,solved,11,0.791,3600,143.5,True,True,0,45,45,0,uniform,1857,6360
+mult12,812,24,24,random,8,8,32,2,solved,12,1.19,3600,143.5,True,False,1,45,45,0,uniform,2063,7078
+mult8,342,16,16,lutlock,7,7,28,1,solved,14,0.051,3600,143.5,True,True,0,30,30,0,uniform,430,1449
+mult8,342,16,16,lutlock_fill,7,7,28,1,solved,15,0.05,3600,143.5,True,True,0,30,30,0,uniform,594,2242
+mult8,342,16,16,lutlock_wide,7,7,28,1,solved,15,0.075,3600,143.5,True,True,0,30,30,0,uniform,1073,3694
+mult12,812,24,24,random,8,8,32,5,solved,12,0.813,3600,143.5,True,True,0,45,46,1,uniform,1588,5634
+mult12,812,24,24,random,8,8,32,4,solved,12,1.16,3600,143.5,True,False,1,45,46,0,uniform,1914,6595
+mult8,342,16,16,random,7,7,28,1,solved,12,0.311,3600,143.5,True,True,0,30,32,0,uniform,864,3134
+mult8,342,16,16,random,7,7,28,3,solved,13,0.254,3600,143.5,True,True,0,30,30,0,uniform,980,3509
+mult8,342,16,16,random,7,7,28,2,solved,11,0.581,3600,143.5,True,True,0,30,31,0,uniform,1191,4188
+mult8,342,16,16,random,7,7,28,4,solved,14,0.281,3600,143.5,True,True,0,30,31,0,uniform,997,3443
+alu8,123,26,9,lutlock,6,6,24,1,solved,5,0.022,3600,143.5,True,True,0,18,18,0,uniform,221,596
+alu8,123,26,9,lutlock_fill,6,6,24,1,solved,13,0.039,3600,143.5,True,False,1,18,18,0,uniform,304,931
+alu8,123,26,9,lutlock_wide,6,6,24,1,solved,14,0.06,3600,143.5,True,True,0,18,18,0,uniform,300,858
+mult8,342,16,16,random,7,7,28,5,solved,17,0.485,3600,143.5,True,True,0,30,30,0,uniform,940,3466
+alu8,123,26,9,random,6,6,32,1,solved,13,0.039,3600,143.5,True,False,2,18,20,0,uniform,297,954
+alu8,123,26,9,random,6,6,24,3,solved,15,0.036,3600,143.5,True,True,0,18,19,1,uniform,282,907
+alu8,123,26,9,random,6,6,24,2,solved,9,0.053,3600,143.5,True,False,2,18,18,1,uniform,254,767
+alu8,123,26,9,random,6,6,28,4,solved,19,0.05,3600,143.5,True,False,1,18,19,0,uniform,354,1187
+alu8,123,26,9,random,6,6,24,5,solved,8,0.055,3600,143.5,True,False,2,18,20,0,uniform,222,641
+ctrl_id,108,39,38,lutlock,5,5,20,1,solved,7,0.014,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),204,569
+ctrl_id,108,39,38,lutlock_fill,5,5,20,1,solved,7,0.022,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),204,569
+ctrl_id,108,39,38,lutlock_wide,5,5,20,1,solved,16,0.035,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),308,900
+ctrl_id,108,39,38,random,5,5,24,2,solved,12,0.041,3600,143.5,True,True,0,14,17,1,workload (100815 cycles),442,1783
+ctrl_id,108,39,38,random,5,5,24,1,solved,15,0.039,3600,143.5,True,True,0,14,16,1,workload (100815 cycles),323,1221
+ctrl_id,108,39,38,random,5,5,20,3,solved,12,0.023,3600,143.5,True,True,0,14,16,0,workload (100815 cycles),342,1225
+alu16,254,50,17,lutlock,5,5,20,1,solved,5,0.023,3600,143.5,True,True,0,34,34,0,uniform,366,989
+alu16,254,50,17,lutlock_fill,5,5,20,1,solved,12,0.053,3600,143.5,True,False,1,34,34,0,uniform,466,1432
+alu16,254,50,17,lutlock_wide,5,5,20,1,solved,14,0.058,3600,143.5,True,True,0,34,34,0,uniform,419,1162
+alu16,254,50,17,random,5,5,24,1,solved,15,0.061,3600,143.5,True,True,0,34,34,0,uniform,473,1414
+alu16,254,50,17,random,5,5,24,2,solved,14,0.059,3600,143.5,True,True,0,34,34,1,uniform,467,1547
+alu16,254,50,17,random,5,5,20,3,solved,8,0.044,3600,143.5,True,True,0,34,35,0,uniform,442,1337
+alu16,254,50,17,random,5,5,24,4,solved,11,0.053,3600,143.5,True,True,0,34,35,0,uniform,481,1622
+alu16,254,50,17,random,5,5,20,5,solved,11,0.051,3600,143.5,True,False,1,34,35,0,uniform,394,1144
+alu32,511,98,33,lutlock,5,5,20,1,solved,7,0.059,3600,143.5,True,True,0,66,66,0,uniform,671,1843
+alu32,511,98,33,lutlock_fill,5,5,20,1,solved,17,0.064,3600,143.5,True,False,11,66,66,0,uniform,727,2145
+alu32,511,98,33,lutlock_wide,5,5,24,1,solved,18,0.115,3600,143.5,True,True,0,66,66,0,uniform,763,2140
+alu32,511,98,33,random,5,5,20,1,solved,7,0.071,3600,143.5,True,False,1,66,67,0,uniform,795,2400
+alu32,511,98,33,random,5,5,20,2,solved,12,0.059,3600,143.5,True,True,0,66,67,0,uniform,857,2643
+ctrl_id,108,39,38,random,5,5,24,4,solved,14,0.034,3600,143.5,True,False,1,14,16,0,workload (100815 cycles),263,818
+alu32,511,98,33,random,5,5,24,3,solved,13,0.059,3600,143.5,True,True,0,66,66,0,uniform,810,2478
+alu32,511,98,33,random,5,5,20,4,solved,11,0.088,3600,143.5,True,True,0,66,67,0,uniform,831,2537
+alu32,511,98,33,random,5,5,20,5,solved,9,0.072,3600,143.5,True,True,0,66,66,0,uniform,724,2086
+alu8,123,26,9,lutlock,4,4,16,1,solved,5,0.022,3600,143.5,True,True,0,18,18,0,uniform,199,532
+alu8,123,26,9,lutlock_fill,4,4,16,1,solved,11,0.034,3600,143.5,True,False,1,18,18,0,uniform,259,794
+alu8,123,26,9,lutlock_wide,4,4,16,1,solved,15,0.031,3600,143.5,True,True,0,18,18,0,uniform,245,677
+ctrl_id,108,39,38,random,5,5,20,5,solved,12,0.031,3600,143.5,True,False,1,14,15,0,workload (100815 cycles),228,731
+alu8,123,26,9,random,4,4,20,1,solved,12,0.038,3600,143.5,True,False,1,18,20,0,uniform,266,863
+alu8,123,26,9,random,4,4,16,2,solved,7,0.065,3600,143.5,True,False,2,18,18,1,uniform,201,570
+alu8,123,26,9,random,4,4,16,3,solved,10,0.035,3600,143.5,True,True,0,18,19,1,uniform,260,863
+alu8,123,26,9,random,4,4,20,4,solved,11,0.036,3600,143.5,True,False,1,18,19,0,uniform,303,981
+alu8,123,26,9,random,4,4,16,5,solved,8,0.049,3600,143.5,True,False,2,18,20,0,uniform,201,578
+ctrl_id,108,39,38,lutlock,3,3,12,1,solved,7,0.025,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),184,511
+ctrl_id,108,39,38,lutlock_wide,3,3,12,1,solved,9,0.019,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),213,577
+ctrl_id,108,39,38,lutlock_fill,3,3,12,1,solved,7,0.016,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),184,511
+ctrl_id,108,39,38,random,3,3,12,2,solved,9,0.018,3600,143.5,True,True,0,14,16,1,workload (100815 cycles),239,843
+ctrl_id,108,39,38,random,3,3,16,1,solved,12,0.029,3600,143.5,True,True,0,14,15,0,workload (100815 cycles),209,619
+ctrl_id,108,39,38,random,3,3,12,3,solved,9,0.028,3600,143.5,True,False,1,14,15,0,workload (100815 cycles),204,620
+alu16,254,50,17,lutlock,3,3,12,1,solved,5,0.034,3600,143.5,True,True,0,34,34,0,uniform,342,927
+alu16,254,50,17,lutlock_fill,3,3,12,1,solved,10,0.048,3600,143.5,True,True,0,34,34,0,uniform,372,1005
+alu16,254,50,17,lutlock_wide,3,3,12,1,solved,11,0.046,3600,143.5,True,True,0,34,34,0,uniform,367,993
+alu16,254,50,17,random,3,3,12,1,solved,9,0.047,3600,143.5,True,True,0,34,34,0,uniform,430,1247
+alu16,254,50,17,random,3,3,12,2,solved,8,0.04,3600,143.5,True,True,0,34,34,0,uniform,355,959
+alu16,254,50,17,random,3,3,12,3,solved,7,0.042,3600,143.5,True,False,1,34,35,0,uniform,394,1155
+alu16,254,50,17,random,3,3,16,4,solved,11,0.054,3600,143.5,True,True,0,34,35,0,uniform,433,1443
+alu16,254,50,17,random,3,3,12,5,solved,8,0.044,3600,143.5,True,True,0,34,35,0,uniform,367,1046
+mult4,68,8,8,lutlock,3,3,12,1,solved,7,0.02,3600,143.5,True,True,0,14,14,0,uniform,138,475
+mult4,68,8,8,lutlock_fill,3,3,12,1,solved,8,0.014,3600,143.5,True,True,0,14,14,0,uniform,165,534
+mult4,68,8,8,lutlock_wide,3,3,12,1,solved,9,0.014,3600,143.5,True,True,0,14,14,0,uniform,198,726
+mult4,68,8,8,random,3,3,12,1,solved,6,0.02,3600,143.5,True,True,0,14,15,0,uniform,214,702
+ctrl_id,108,39,38,random,3,3,16,4,solved,12,0.06,3600,143.5,True,False,1,14,16,0,workload (100815 cycles),228,684
+mult4,68,8,8,random,3,3,12,2,solved,6,0.022,3600,143.5,True,True,0,14,15,1,uniform,200,694
+ctrl_id,108,39,38,random,3,3,12,5,solved,8,0.065,3600,143.5,True,False,1,14,15,0,workload (100815 cycles),196,548
+mult4,68,8,8,random,3,3,12,3,solved,9,0.015,3600,143.5,True,True,0,14,14,1,uniform,194,716
+mult4,68,8,8,random,3,3,12,4,solved,6,0.022,3600,143.5,True,True,0,14,14,0,uniform,152,482
+mult4,68,8,8,random,3,3,12,5,solved,7,0.019,3600,143.5,True,True,0,14,15,0,uniform,141,451
+mult8,342,16,16,lutlock,3,3,12,1,solved,7,0.056,3600,143.5,True,True,0,30,30,0,uniform,390,1231
+mult8,342,16,16,lutlock_fill,3,3,12,1,solved,7,0.03,3600,143.5,True,True,0,30,30,0,uniform,390,1231
+mult8,342,16,16,lutlock_wide,3,3,12,1,solved,8,0.079,3600,143.5,True,True,0,30,30,0,uniform,480,1605
+mult8,342,16,16,random,3,3,12,1,solved,9,0.061,3600,143.5,True,True,0,30,31,0,uniform,471,1663
+mult8,342,16,16,random,3,3,12,2,solved,9,0.142,3600,143.5,True,True,0,30,31,0,uniform,665,2305
+mult8,342,16,16,random,3,3,12,3,solved,7,0.212,3600,143.5,True,True,0,30,30,0,uniform,526,1760
+mult8,342,16,16,random,3,3,12,4,solved,6,0.151,3600,143.5,True,True,0,30,30,0,uniform,559,1851
+mult8,342,16,16,random,3,3,12,5,solved,8,0.203,3600,143.5,True,True,0,30,30,0,uniform,517,1704
+ctrl_com,40,33,16,lutlock_fill,2,2,8,1,solved,6,0.011,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),118,308
+ctrl_com,40,33,16,lutlock,2,2,8,1,solved,6,0.015,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),118,308
+ctrl_com,40,33,16,lutlock_wide,2,2,8,1,solved,8,0.017,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),102,193
+ctrl_com,40,33,16,random,2,2,8,1,solved,4,0.014,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),110,252
+ctrl_com,40,33,16,random,2,2,8,3,solved,6,0.015,3600,143.5,True,True,0,10,11,0,workload (100815 cycles),99,215
+ctrl_com,40,33,16,random,2,2,8,2,solved,7,0.014,3600,143.5,True,True,0,10,12,0,workload (100815 cycles),122,358
+ctrl_com,40,33,16,random,2,2,8,4,solved,6,0.011,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),113,235
+ctrl_id,108,39,38,lutlock,2,2,8,1,solved,7,0.022,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),172,459
+ctrl_com,40,33,16,random,2,2,8,5,solved,7,0.016,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),106,214
+ctrl_id,108,39,38,lutlock_fill,2,2,8,1,solved,7,0.014,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),172,459
+ctrl_id,108,39,38,random,2,2,8,2,solved,5,0.016,3600,143.5,True,True,0,14,15,0,workload (100815 cycles),212,647
+ctrl_id,108,39,38,lutlock_wide,2,2,8,1,solved,6,0.022,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),185,483
+ctrl_id,108,39,38,random,2,2,12,1,solved,9,0.016,3600,143.5,True,True,0,14,15,0,workload (100815 cycles),199,548
+ctrl_id,108,39,38,random,2,2,8,3,solved,7,0.015,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),184,496
+alu8,123,26,9,lutlock,2,2,8,1,solved,4,0.019,3600,143.5,True,True,0,18,18,0,uniform,175,466
+alu8,123,26,9,lutlock_fill,2,2,8,1,solved,8,0.024,3600,143.5,True,True,0,18,18,0,uniform,188,504
+ctrl_id,108,39,38,random,2,2,12,4,solved,10,0.017,3600,143.5,True,True,0,14,16,0,workload (100815 cycles),214,623
+alu8,123,26,9,lutlock_wide,2,2,8,1,solved,8,0.024,3600,143.5,True,True,0,18,18,0,uniform,188,504
+alu8,123,26,9,random,2,2,12,1,solved,10,0.047,3600,143.5,True,True,0,18,20,0,uniform,229,726
+alu8,123,26,9,random,2,2,8,2,solved,5,0.02,3600,143.5,True,True,0,18,18,0,uniform,173,461
+alu8,123,26,9,random,2,2,8,4,solved,6,0.026,3600,143.5,True,False,1,18,19,0,uniform,215,623
+alu8,123,26,9,random,2,2,8,3,solved,6,0.027,3600,143.5,True,True,0,18,19,1,uniform,195,587
+alu8,123,26,9,random,2,2,8,5,solved,5,0.031,3600,143.5,True,False,1,18,19,0,uniform,176,468
+mult4,68,8,8,lutlock,2,2,8,1,solved,6,0.013,3600,143.5,True,True,0,14,14,0,uniform,120,371
+mult4,68,8,8,lutlock_fill,2,2,8,1,solved,6,0.018,3600,143.5,True,True,0,14,14,0,uniform,120,371
+mult4,68,8,8,lutlock_wide,2,2,8,1,solved,7,0.02,3600,143.5,True,True,0,14,14,0,uniform,135,487
+mult4,68,8,8,random,2,2,8,1,solved,6,0.022,3600,143.5,True,True,0,14,14,0,uniform,152,500
+mult4,68,8,8,random,2,2,8,2,solved,6,0.023,3600,143.5,True,True,0,14,15,0,uniform,174,578
+mult4,68,8,8,random,2,2,8,3,solved,7,0.021,3600,143.5,True,True,0,14,14,0,uniform,134,440
+mult4,68,8,8,random,2,2,8,4,solved,6,0.02,3600,143.5,True,True,0,14,14,0,uniform,128,397
+mult4,68,8,8,random,2,2,8,5,solved,6,0.021,3600,143.5,True,True,0,14,15,0,uniform,127,405
+ctrl_id,108,39,38,random,2,2,8,5,solved,6,0.024,3600,143.5,True,False,1,14,15,0,workload (100815 cycles),186,507
+ctrl_com,40,33,16,lutlock_fill,1,1,4,1,solved,4,0.01,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),108,267
+ctrl_com,40,33,16,lutlock,1,1,4,1,solved,4,0.01,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),108,267
+ctrl_com,40,33,16,lutlock_wide,1,1,4,1,solved,4,0.015,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),84,145
+ctrl_com,40,33,16,random,1,1,4,1,solved,4,0.013,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),100,211
+ctrl_com,40,33,16,random,1,1,4,2,solved,4,0.014,3600,143.5,True,True,0,10,11,0,workload (100815 cycles),102,236
+ctrl_com,40,33,16,random,1,1,4,3,solved,4,0.014,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),87,163
+ctrl_com,40,33,16,random,1,1,4,4,solved,4,0.015,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),87,163
+ctrl_com,40,33,16,random,1,1,4,5,solved,4,0.014,3600,143.5,True,True,0,10,10,0,workload (100815 cycles),85,148
+ctrl_id,108,39,38,lutlock,1,1,4,1,solved,4,0.02,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),162,410
+ctrl_id,108,39,38,lutlock_fill,1,1,4,1,solved,4,0.02,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),162,410
+ctrl_id,108,39,38,lutlock_wide,1,1,4,1,solved,4,0.014,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),157,392
+ctrl_id,108,39,38,random,1,1,8,1,solved,8,0.026,3600,143.5,True,True,0,14,15,0,workload (100815 cycles),182,507
+ctrl_id,108,39,38,random,1,1,4,2,solved,4,0.013,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),152,367
+ctrl_id,108,39,38,random,1,1,4,3,solved,4,0.02,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),173,467
+alu8,123,26,9,lutlock,1,1,4,1,solved,4,0.02,3600,143.5,True,True,0,18,18,0,uniform,163,435
+alu8,123,26,9,lutlock_fill,1,1,4,1,solved,4,0.02,3600,143.5,True,True,0,18,18,0,uniform,163,435
+alu8,123,26,9,lutlock_wide,1,1,4,1,solved,4,0.02,3600,143.5,True,True,0,18,18,0,uniform,163,435
+alu8,123,26,9,random,1,1,8,1,solved,8,0.022,3600,143.5,True,True,0,18,20,0,uniform,217,677
+alu8,123,26,9,random,1,1,4,2,solved,3,0.02,3600,143.5,True,True,0,18,18,0,uniform,161,427
+alu8,123,26,9,random,1,1,4,3,solved,4,0.028,3600,143.5,True,True,0,18,19,0,uniform,171,465
+alu8,123,26,9,random,1,1,4,4,solved,4,0.024,3600,143.5,True,True,0,18,19,0,uniform,171,465
+alu8,123,26,9,random,1,1,4,5,solved,4,0.019,3600,143.5,True,True,0,18,18,0,uniform,163,435
+mult4,68,8,8,lutlock,1,1,4,1,solved,4,0.016,3600,143.5,True,True,0,14,14,0,uniform,109,346
+ctrl_id,108,39,38,random,1,1,4,5,solved,4,0.018,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),159,402
+mult4,68,8,8,lutlock_fill,1,1,4,1,solved,4,0.017,3600,143.5,True,True,0,14,14,0,uniform,109,346
+mult4,68,8,8,lutlock_wide,1,1,4,1,solved,4,0.015,3600,143.5,True,True,0,14,14,0,uniform,88,251
+ctrl_id,108,39,38,random,1,1,4,4,solved,4,0.012,3600,143.5,True,True,0,14,14,0,workload (100815 cycles),173,467
+mult4,68,8,8,random,1,1,4,1,solved,4,0.018,3600,143.5,True,True,0,14,14,0,uniform,112,355
+mult4,68,8,8,random,1,1,4,2,solved,4,0.023,3600,143.5,True,True,0,14,15,0,uniform,131,419
+mult4,68,8,8,random,1,1,4,3,solved,4,0.017,3600,143.5,True,True,0,14,14,0,uniform,113,352
+mult4,68,8,8,random,1,1,4,4,solved,4,0.012,3600,143.5,True,True,0,14,14,0,uniform,113,352
+mult4,68,8,8,random,1,1,4,5,solved,4,0.016,3600,143.5,True,True,0,14,15,0,uniform,113,354
+mult16,1508,32,32,lutlock_wide,45,45,180,1,solved,43,260.399,3600,143.5,True,True,0,63,63,0,uniform,12707,43915
+cpu_scan,9811,1243,1399,lutlock_wide,491,491,1964,1,timeout,4866,3600.1,3600,,,,,75,75,0,uniform,,
+cpu_scan,9811,1243,1399,lutlock_wide,294,294,1176,1,timeout,10223,3600.1,3600,,,,,75,75,0,uniform,,
+cpu_scan,9811,1243,1399,lutlock_wide,196,196,784,1,timeout,11036,3600.1,3600,,,,,75,75,0,uniform,,
+stage_com,2123,566,154,lutlock_wide,106,106,428,1,timeout,18651,3600.1,3600,,,,,69,69,0,uniform,,
+mult16,1508,32,32,lutlock_fill,75,75,300,1,timeout,27,3600.1,3600,,,,,63,63,0,uniform,,
+mult16,1508,32,32,lutlock_wide,75,75,300,1,timeout,39,3600.1,3600,,,,,63,63,0,uniform,,

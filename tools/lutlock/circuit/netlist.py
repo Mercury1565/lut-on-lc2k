@@ -111,7 +111,11 @@ class Netlist:
         self._sort_gates()
 
     @classmethod
-    def from_yosys_json(cls, path: str) -> Netlist:
+    def from_yosys_json(cls, path: str, scan_cut: bool = False) -> Netlist:
+        """Read the top module. Flip-flops are rejected unless scan_cut is set: then each
+        plain D flip-flop ($_DFF_P_) is cut, its Q becoming a bit of a new input port
+        `scan_q` and its D a bit of a new output port `scan_d`. That is the circuit an
+        attacker sees who reads and writes every flop through the scan chain."""
         with open(path) as f:
             modules = json.load(f)["modules"]
         tops = [
@@ -131,16 +135,22 @@ class Netlist:
         ]
         if any(p.direction == "inout" for p in ports):
             raise ValueError("inout ports not supported")
-        gates = []
+        gates, scan_q, scan_d = [], [], []
         for name, cell in module["cells"].items():
+            pins = cell["connections"]
+            if scan_cut and cell["type"] == "$_DFF_P_":
+                scan_q.append(signal(pins["Q"][0]))
+                scan_d.append(signal(pins["D"][0]))
+                continue
             if cell["type"] not in GATE_PINS:
                 raise ValueError(
                     f"{path}: unsupported cell {name} of type {cell['type']} "
                     "(combinational gates only)"
                 )
-            pins = cell["connections"]
             ins = [signal(pins[pin][0]) for pin in GATE_PINS[cell["type"]]]
             gates.append(Gate(name, cell["type"], ins, signal(pins["Y"][0])))
+        if scan_q:
+            ports += [Port("scan_q", "input", scan_q), Port("scan_d", "output", scan_d)]
         return cls(top, ports, gates)
 
     def _sort_gates(self):

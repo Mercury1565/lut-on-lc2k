@@ -106,3 +106,17 @@ def test_constants_work_and_flip_flops_are_rejected(tmp_path):
     cells["ff"] = {"type": "$_DFF_P_", "connections": {"C": [2], "D": [3], "Q": [5]}}
     with pytest.raises(ValueError, match="unsupported cell"):
         Netlist.from_yosys_json(write_module(tmp_path, ports, cells))
+
+
+def test_scan_cut_turns_each_flip_flop_into_an_input_and_an_output(tmp_path):
+    # y = a XOR q, and the flop's next state d = NOT y.
+    ports = {"a": {"direction": "input", "bits": [2]}, "y": {"direction": "output", "bits": [3]}}
+    cells = {
+        "g1": {"type": "$_XOR_", "connections": {"A": [2], "B": [5], "Y": [3]}},
+        "g2": {"type": "$_NOT_", "connections": {"A": [3], "Y": [4]}},
+        "ff": {"type": "$_DFF_P_", "connections": {"C": [2], "D": [4], "Q": [5]}},
+    }
+    nl = Netlist.from_yosys_json(write_module(tmp_path, ports, cells), scan_cut=True)
+    assert [p.name for p in nl.ports] == ["a", "y", "scan_q", "scan_d"]
+    # input vector = {scan_q, a}, output vector = {scan_d, y}
+    assert nl.eval_ints([0b00, 0b01, 0b10, 0b11]) == [0b10, 0b01, 0b01, 0b10]

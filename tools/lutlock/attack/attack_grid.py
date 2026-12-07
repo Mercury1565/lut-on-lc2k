@@ -134,17 +134,25 @@ def run_job(circuit, strategy, n, seed, timeout, root) -> dict:
     return row
 
 
-def run_grid():
+def run_grid(
+    grid=GRID,
+    csv_path=CSV,
+    timeout=TIMEOUT,
+    jobs=JOBS,
+    strategies=STRATEGIES,
+    random_seeds=RANDOM_SEEDS,
+):
+    """Attack every (circuit, LUT count, strategy, seed) in grid that csv_path doesn't have yet."""
     done = set()
-    if os.path.exists(CSV):
-        with open(CSV) as f:
+    if os.path.exists(csv_path):
+        with open(csv_path) as f:
             done = {
                 (r["circuit"], r["strategy"], int(r["n_req"]), int(r["seed"]))
                 for r in csv.DictReader(f)
             }
-    os.makedirs(os.path.dirname(os.path.abspath(CSV)), exist_ok=True)
-    is_new = not os.path.exists(CSV)
-    f = open(CSV, "a", newline="")
+    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)
+    is_new = not os.path.exists(csv_path)
+    f = open(csv_path, "a", newline="")
     writer = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
     if is_new:
         writer.writeheader()
@@ -153,7 +161,7 @@ def run_grid():
     root = os.path.abspath(ROOT)
 
     def run_and_record(job):
-        r = run_job(*job, TIMEOUT, root)
+        r = run_job(*job, timeout, root)
         with write_lock:
             writer.writerow(r)
             f.flush()
@@ -164,25 +172,20 @@ def run_grid():
                 flush=True,
             )
 
-    for circuit, lut_counts in GRID.items():  # one circuit at a time
-        jobs = []
+    todo = []
+    for circuit, lut_counts in grid.items():
         for n in lut_counts:
-            for strategy in STRATEGIES:
-                n_seeds = 1 if strategy.startswith("lutlock") else RANDOM_SEEDS
-                jobs += [
+            for strategy in strategies:
+                n_seeds = 1 if strategy.startswith("lutlock") else random_seeds
+                todo += [
                     (circuit, strategy, n, s)
                     for s in range(1, n_seeds + 1)
                     if (circuit, strategy, n, s) not in done
                 ]
-        jobs.sort(
-            key=lambda job: -job[2]
-        )  # largest first, so the slow ones start early
-        print(
-            f"{circuit}: {len(jobs)} jobs, {JOBS} parallel, timeout {TIMEOUT}s",
-            flush=True,
-        )
-        with ThreadPoolExecutor(JOBS) as pool:
-            list(pool.map(run_and_record, jobs))
+    todo.sort(key=lambda job: -job[2])  # most LUTs first, so the slow ones start early
+    print(f"{len(todo)} attacks, {jobs} parallel, timeout {timeout}s", flush=True)
+    with ThreadPoolExecutor(jobs) as pool:
+        list(pool.map(run_and_record, todo))
     f.close()
 
 
@@ -201,8 +204,8 @@ def median_time(rows: list, timeout) -> str:
     return text
 
 
-def print_summary():
-    with open(CSV) as f:
+def print_summary(csv_path=CSV):
+    with open(csv_path) as f:
         rows = list(csv.DictReader(f))
     wrong = [
         r for r in rows if r["status"] == "solved" and r["key_equivalent"] != "True"
@@ -213,7 +216,7 @@ def print_summary():
     lines = [
         "# SAT attack: LUT-Lock vs random placement",
         "",
-        f"Source: `{CSV}` ({len(rows)} attacks).",
+        f"Source: `{csv_path}` ({len(rows)} attacks).",
         "Time = median wall-clock seconds to a key that is **proven functionally equivalent** "
         "(independent SAT miter); random placement = median over seeds; `>T` = the median run hit the "
         "timeout T. DIPs = median distinguishing inputs. Solver: CaDiCaL 1.5.3 (PySAT), one core per attack.",

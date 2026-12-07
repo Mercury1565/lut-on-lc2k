@@ -57,6 +57,14 @@ synth/cpu.vg: $(SOURCES) $(HEADERS) yosys/synth.sh cpu.clock | synth
 synth/%.vg: verilog/%.sv $(COMMON) $(HEADERS) yosys/synth.sh cpu.clock | synth
 	cd synth && CLOCK_PERIOD=$(CLOCK_PERIOD) MODULE=$* SOURCES="$< $(filter-out $<,$(COMMON))" ../yosys/synth.sh
 
+# Scaling study: the whole CPU cut at its flip-flops, and W-bit ALU / W x W multiplier benchmarks.
+synth/cpu_scan.vg: $(SOURCES) $(HEADERS) yosys/synth.sh cpu.clock | synth
+	cd synth && CLOCK_PERIOD=$(CLOCK_PERIOD) MODULE=cpu NAME=cpu_scan SCAN_CUT=1 SOURCES="$(SOURCES)" ../yosys/synth.sh
+synth/alu%.vg: benchmarks/scaling/alu.sv yosys/synth.sh | synth
+	cd synth && MODULE=scaled_alu NAME=alu$* PARAMS="-G W=$*" SOURCES="$<" ../yosys/synth.sh
+synth/mult%.vg: benchmarks/scaling/mult.sv yosys/synth.sh | synth
+	cd synth && MODULE=scaled_mult NAME=mult$* PARAMS="-G W=$*" SOURCES="$<" ../yosys/synth.sh
+
 # ---- simulators (Verilator) ----
 
 VFLAGS = -Wno-fatal -Wno-lint -Wno-style --timescale 1ns/100ps +incdir+verilog +incdir+test
@@ -202,6 +210,14 @@ attack: $(BLOCKS:%=synth/%.vg) $(TRACES) | results
 attack-summary:
 	$(RUN) -c 'from lutlock.attack.attack_grid import print_summary; print_summary()'
 
+# Scaling study (heavy; settings in tools/lutlock/attack/scaling.py, netlists in sync with SERIES there).
+SCALING_NETLISTS = $(BLOCKS:%=synth/%.vg) synth/stage_com.vg synth/cpu_scan.vg \
+                   $(foreach w,8 16 32,synth/alu$(w).vg) $(foreach w,4 8 12 16,synth/mult$(w).vg)
+scaling: $(SCALING_NETLISTS) $(TRACES) | results
+	$(RUN) -m lutlock.attack.scaling
+scaling-summary:
+	$(RUN) -c 'from lutlock.attack.scaling import print_summary; print_summary()'
+
 wrongkey: build/locked.simv assemble_all $(LOCK_DIR)/key.hex | results
 	$(RUN) -m lutlock.studies.wrong_keys
 trojan: build/simv build/locked.simv $(TROJANS:%=build/trojan_%.simv) $(TROJANS:%=build/trojan_locked_%.simv) \
@@ -229,4 +245,4 @@ tools:
 FORCE:
 .PHONY: assemble_all simulate_all simulate_all.hsyn simulate_all.syn simulate_all.gate simulate_all.locked traces \
         regress regress.hsyn regress.syn regress.gate regress.locked lint check-ctrl test-decoder test-key-store equiv-gate \
-        equiv-locked lock block-metrics pytest attack attack-summary wrongkey trojan clean burn nuke tools FORCE
+        equiv-locked lock block-metrics pytest attack attack-summary scaling scaling-summary wrongkey trojan clean burn nuke tools FORCE

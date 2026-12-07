@@ -240,6 +240,16 @@ The locking tool, the attack and the studies all simulate netlists in Python (`t
 
 **Benchmarks:** the ISCAS-85 circuits `c6288` (16×16 multiplier, 2,416 gates) and `c7552` (adder/comparator, ~4,000 gates), plus the three CPU blocks. Each circuit was locked at several LUT counts with all four strategies. `random` uses 5 seeds and reports the median. The `lutlock*` strategies are deterministic. Timeout: 3 hours. The grid ran on a 12-core Linux desktop (136 attacks).
 
+**The scaling study** asks whether the advantage of placement over random grows with the amount of logic locked. It runs the same attack on three series of circuits, each locked at 1, 2, 3 and 5 % of its gates with all four strategies. Timeout: 1 hour. 328 attacks in total, 10 in parallel.
+
+| Series | Circuits (gates) | What it tests |
+|---|---|---|
+| processor | `ctrl_com` (40), `ctrl_id` (108), `stage_com` (2,123), `cpu_scan` (9,811) | growing scope of the LC2K itself: control blocks, then the whole execute/memory/writeback stage, then the whole CPU |
+| alu | `alu8`, `alu16`, `alu32` (123 / 254 / 511) | the LC2K ALU at three widths |
+| multiplier | `mult4` … `mult16` (68 / 342 / 812 / 1,508) | the logic a full-scale core adds that LC2K lacks |
+
+`cpu_scan` is the whole CPU with every flip-flop cut at the scan chain: each of its 939 flops becomes an input (its current state) and an output (its next state). That is the circuit an attacker sees who can read and write all state through scan, the strongest oracle a working chip offers. The ALU and multiplier benchmarks are in `benchmarks/scaling/`.
+
 **The Trojans** (built only with `-DTROJAN`, kept outside `verilog/`):
 
 | Trojan | Trigger | Payload |
@@ -254,7 +264,7 @@ The locking tool, the attack and the studies all simulate netlists in Python (`t
 
 ### 5.1 Correctness
 
-Every build in §4.1 passes 36/36 cycle-exact, both formal proofs succeed, and all 87 tests pass. With the correct key, the locked CPU cannot be told apart from the original.
+Every build in §4.1 passes 36/36 cycle-exact, both formal proofs succeed, and all 88 tests pass. With the correct key, the locked CPU cannot be told apart from the original.
 
 ### 5.2 SAT attack: median time in seconds (number of DIPs)
 
@@ -320,21 +330,48 @@ Two limits apply whatever the placement:
 - **Bypass.** The decoded signals depend only on the 4 raw opcode bits, which also sit unlocked in the fetch buffer. The ISA is public, so an attacker can build their own comparator. T1B does exactly this and fires on the locked CPU.
 - **Oracle.** An attacker who buys one working chip recovers a working key in under 0.1 s (§5.2), after which nothing is hidden.
 
+### 5.5 Scaling study: does placement matter more as the locked logic grows?
+
+Median seconds to a proven key, at 1 / 2 / 3 / 5 % of the gates as LUTs (random: median of 5 seeds). *TO* = not broken in 1 hour.
+
+| Circuit (gates) | random | lutlock | lutlock_fill | **lutlock_wide** |
+|---|---|---|---|---|
+| `ctrl_com`, `ctrl_id` (40, 108) | ≤ 0.03 | ≤ 0.03 | ≤ 0.02 | ≤ 0.04 |
+| `stage_com` (2,123) | 1.3 / 2.0 / 2.8 / 4.5 | 0.4 / 0.5 / 0.7 / 1.9 | 1.2 / 2.0 / 2.6 / 2.9 | 1.6 / 2.4 / 1.9 / **TO** |
+| `cpu_scan` (9,811) | 23 / 36 / 51 / 84 | 11 / 14 / 16 / 31 | 14 / 20 / 25 / 48 | 9.5 / **TO** / **TO** / **TO** |
+| `alu8` … `alu32` | ≤ 0.37 | ≤ 0.07 | ≤ 0.19 | ≤ 0.17 |
+| `mult8` (342) | 0.15 / 0.31 / 0.57 / 0.92 | ≤ 0.15 | ≤ 0.15 | 0.08 / 0.07 / 0.17 / 0.37 |
+| `mult12` (812) | 1.0 / 1.4 / 2.5 / 5.8 | ≤ 1.4 | 0.3 / 0.3 / 0.5 / 59 | 0.2 / 0.4 / 0.9 / 8.4 |
+| `mult16` (1,508) | 2.0 / 6.9 / 7.9 / 21 | ≤ 2.3 | 0.4 / 1.2 / 46 / **TO** | 0.7 / 4.5 / 260 / **TO** |
+
+All 322 finished attacks recovered a key proven equivalent; 0 errors. The full table, with time per DIP, is printed by `make scaling-summary`.
+
+Findings:
+1. **The same LUT share that is useless on a control block holds the whole core for an hour.** On `ctrl_*`, every strategy falls in milliseconds. On the whole CPU, `lutlock_wide` with 2 % of the gates (196 LUTs, 784 key bits) is not broken in 1 hour, while random placement of the same LUTs falls in 36 s. That is more than 99× (more than 43× at 5 %, where random takes longer). On `stage_com` the cutoff is 5 % (106 LUTs): random takes 4.5 s, `lutlock_wide` is unbroken (more than 799×).
+2. **What matters is the absolute number of LUTs that can be concentrated in one wide cone, and that grows with the design.** On `stage_com`, all 106 LUTs sit in the logic of the write-back value: the ALU result, the memory address and the forwarding muxes, 232 inputs wide. On `cpu_scan`, they sit in the next-PC logic (the PC+1 and branch-target adders and their muxes). At 1 % (98 LUTs) the whole core still falls in 9.5 s; at 196 LUTs it holds. A full-scale core has 10–100× more gates, so even 1 % of it is thousands of LUTs.
+3. **Two different kinds of hardness.** On the processor, each SAT query stays cheap (0.2–0.7 s), but the attack needs a huge number of them: 4,866 to 18,651 DIPs and still not finished, against 210–633 DIPs for random. Each DIP rules out only a few keys. On the multiplier, the attack needs few DIPs (27–43) but each SAT query takes minutes. This matches the c6288 result in §5.2.
+4. **Width alone does not create hardness.** The ALU stays under 0.4 s at every width and share, because adders and bitwise logic are easy for SAT. The multiplier advantage appears only at 16×16 (33× at 3 %, more than 172× at 5 %); at 8×8 and 12×12, placement is *faster* than random.
+5. **Only `lutlock_wide` scales.** `lutlock` and `lutlock_fill` follow the same four rules and are faster to break than random on every processor circuit. That is the same lesson as §5.2: the rules decide which gates are allowed, and concentration decides the strength.
+
 ---
 
 ## 6. Implications
 
 1. **LUT-Lock can be strong, but only with the right placement.** On a large arithmetic circuit (c6288), concentrating LUTs in the widest output cone gives the steep growth in attack time the paper promises. A literal reading of rule 1 (spread LUTs across the smallest cones) is **worse than no rules at all**. Rule 1 should be read as "keep the LUTs in the logic of few outputs", not "visit many small outputs".
-2. **Processor control logic is too small to protect this way on its own.** Decoders and control blocks have few inputs and small cones, so an oracle attack breaks them in milliseconds for any placement. The lock still stops overproduction by an attacker *without* a working chip: every random key fails every program. But it gives no SAT resistance against an attacker *with* one. A processor-scale result would need the lock to cover more logic, for example a whole-core, scan-chain-cut netlist where the SAT attack sees far more inputs.
-3. **The design goals pull against each other.** SAT resistance wants LUTs concentrated; hiding Trojan targets wants them spread out; corruptibility wants gates that are often exercised; rule 2 wants gates that rarely change. A real deployment must choose its threat and place for it, and no single placement serves all of these goals.
-4. **Locking the decoder does not lock the instruction.** If the raw instruction bits are visible elsewhere in the netlist, an attacker can rebuild any decoded signal from them. A design that relies on locking its decoder must also hide or encode those raw bits.
-5. **Verification is part of the security.** Every claim here rests on equivalence proofs and byte-exact regressions, not on spot checks. The project found real problems this way: a key leak through netlist comments, a rule-3 bypass through inverters, an attack-success check that timed out on multipliers, and a build rule that silently produced a Trojan-free "locked Trojan" CPU on macOS.
+2. **Processor control logic is too small to protect this way on its own.** Decoders and control blocks have few inputs and small cones, so an oracle attack breaks them in milliseconds for any placement. The lock still stops overproduction by an attacker *without* a working chip: every random key fails every program. But it gives no SAT resistance against an attacker *with* one.
+3. **Locking the whole core changes that, and the trend points to full-scale processors.** With the whole CPU as the target and full scan access for the attacker, 2 % of the gates placed by `lutlock_wide` resist the SAT attack for over an hour, where random placement falls in under a minute (§5.5). The strength comes from the number of LUTs packed into one wide datapath cone, which grows with design size. Multipliers, present in full-scale cores and absent in LC2K, add a second, per-query kind of hardness.
+4. **The design goals pull against each other.** SAT resistance wants LUTs concentrated; hiding Trojan targets wants them spread out; corruptibility wants gates that are often exercised; rule 2 wants gates that rarely change. A real deployment must choose its threat and place for it, and no single placement serves all of these goals.
+5. **Locking the decoder does not lock the instruction.** If the raw instruction bits are visible elsewhere in the netlist, an attacker can rebuild any decoded signal from them. A design that relies on locking its decoder must also hide or encode those raw bits.
+6. **Verification is part of the security.** Every claim here rests on equivalence proofs and byte-exact regressions, not on spot checks. The project found real problems this way: a key leak through netlist comments, a rule-3 bypass through inverters, an attack-success check that timed out on multipliers, and a build rule that silently produced a Trojan-free "locked Trojan" CPU on macOS.
 
 ### Honest caveats
 - The 4-input decoder can be brute-forced whatever the placement. Its security numbers are reported for completeness only.
 - The LC2K ISA is public, which is what makes the bypass possible.
 - The SAT attack was cross-checked by brute force on `c17` and by two independent equivalence checkers, but not against the reference `sld` tool.
 - Attack timings come from parallel jobs on one machine. The gaps that drive the conclusions are at least 10×.
+- A timeout is a lower bound on attack time, not a proof of security. The scaling study used a 1-hour cap and one placement per `lutlock*` strategy.
+- On the processor, the hardness comes from a huge DIP count: each wrong key is wrong on only a few inputs. Locks with that behaviour are the ones that approximate attacks (AppSAT, which settles for a key that is almost always right) and removal attacks target. Those attacks were not run here.
+- The scan-cut model gives the attacker every flop. Real scan chains are often locked or compressed, which only makes the attack harder.
 - Key storage (§2.4) closes the pin, board-flash, serial-load power and overwrite leaks. It is modelled in simulation only (the OTP is a behavioural model), and it does not protect the key once it is loaded: scan, probing and a foundry Trojan remain open.
 
 ---
@@ -351,6 +388,8 @@ make test-key-store                                      # key storage: OTP shar
 make equiv-gate equiv-locked pytest                      # formal proofs and model tests
 make attack-summary                                      # SAT-attack table from results/attack.csv
 make attack                                              # re-run the grid (hours; JOBS in attack_grid.py)
+make scaling-summary                                     # scaling-study table from results/scaling.csv
+make scaling                                             # re-run the scaling study (hours; JOBS in scaling.py)
 make wrongkey                                            # wrong-key study (~10 min at 8 jobs)
 make trojan                                              # Trojan simulation + netlist probe (~2 min)
 ```
@@ -358,6 +397,7 @@ make trojan                                              # Trojan simulation + n
 | Data | File |
 |---|---|
 | SAT-attack grid | `results/attack.csv` |
+| Scaling study | `results/scaling.csv` |
 | Wrong-key study | `results/wrongkey.csv` |
 | Block metrics | `results/block_metrics.csv` |
 | Deployed lock (contains the key and the simulated chip's shares) | `build/lock/` |

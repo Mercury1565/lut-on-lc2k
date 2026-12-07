@@ -32,6 +32,7 @@ make regress.locked         # locked CPU as a provisioned chip: OTP share burned
 make equiv-locked           # formal proof: locked netlist with the correct key == RTL
 make pytest block-metrics
 make attack attack-summary  # SAT-attack grid (heavy; settings in tools/lutlock/attack/attack_grid.py)
+make scaling scaling-summary  # scaling study: whole CPU (scan-cut), ALU and multiplier sweeps (heavy; tools/lutlock/attack/scaling.py)
 make wrongkey trojan        # Phase 5 studies
 make clean | burn | nuke    # outputs | + build/ | + synth/ and assembled programs
 ```
@@ -52,14 +53,15 @@ Golden files for new programs come only from the baseline RTL: `scripts/golden_f
 | `test/` | Testbench, memory model, `ISA.svh`/`mem.svh`, pipeline printer (`pipeline_print_dpi.cpp` wraps it for Verilator), unit testbenches `decoder_tb.sv` and `key_store_tb.sv` |
 | `programs/` | LC2K programs (incl. directed tests `illegal_op`, `trojan_trigger`, `ctrl_coverage`) + course assembler; style guide in `Mason_LC2K_Format.txt` |
 | `golden/` | Baseline reference outputs |
-| `yosys/synth.sh` | Yosys synthesis (`MODULE`/`SOURCES`/`CLOCK_PERIOD` env interface) |
+| `yosys/synth.sh` | Yosys synthesis (`MODULE`/`SOURCES`/`CLOCK_PERIOD` env interface; `PARAMS`, `NAME`, `SCAN_CUT` for the scaling netlists) |
+| `benchmarks/` | ISCAS-85 circuits; `scaling/` W-bit ALU and W×W multiplier for the scaling study |
 | `scripts/` | Toolchain installer, regression comparer, `golden_from_ref.sh`, Python requirements |
 | `tools/lc2k_asm.py` | Portable LC2K assembler (the course `.exe` is Linux-only) |
 | `verilog/lut.sv` | Blank LUT (`out = cfg[in]`) |
 | `verilog/key_store.sv`, `otp.sv` | Key storage: key = board blob XOR a device share in a write-once OTP; the key register resets to 0 |
 | `tools/lutlock/` | LUT-Lock Python tooling: `circuit/` (netlist, CNF, traces), `locking/` (metrics, placement, lock), `attack/` (SAT attack), `studies/` (wrong keys, Trojans), `tests/` |
 | `yosys/equiv.sh` | Formal RTL-vs-netlist equivalence (Yosys miter + SAT) |
-| `results/` | Generated tables (block metrics; later attack results) |
+| `results/` | Generated tables: block metrics, SAT-attack grid, scaling study, wrong keys |
 | `env.sh` | Interactive shell setup (tools + venv on PATH) |
 
 ## Notes
