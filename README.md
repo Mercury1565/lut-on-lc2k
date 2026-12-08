@@ -33,6 +33,8 @@ make equiv-locked           # formal proof: locked netlist with the correct key 
 make pytest block-metrics
 make attack attack-summary  # SAT-attack grid (heavy; settings in tools/lutlock/attack/attack_grid.py)
 make scaling scaling-summary  # scaling study: whole CPU (scan-cut), ALU and multiplier sweeps (heavy; tools/lutlock/attack/scaling.py)
+make scaling-plot            # slide figure of the scaling study -> results/scaling.png
+make area area-plot          # area/depth of every attacked lock by synthesis -> results/area.csv, area.png
 make wrongkey trojan        # Phase 5 studies
 make clean | burn | nuke    # outputs | + build/ | + synth/ and assembled programs
 ```
@@ -61,7 +63,7 @@ Golden files for new programs come only from the baseline RTL: `scripts/golden_f
 | `verilog/key_store.sv`, `otp.sv` | Key storage: key = board blob XOR a device share in a write-once OTP; the key register resets to 0 |
 | `tools/lutlock/` | LUT-Lock Python tooling: `circuit/` (netlist, CNF, traces), `locking/` (metrics, placement, lock), `attack/` (SAT attack), `studies/` (wrong keys, Trojans), `tests/` |
 | `yosys/equiv.sh` | Formal RTL-vs-netlist equivalence (Yosys miter + SAT) |
-| `results/` | Generated tables: block metrics, SAT-attack grid, scaling study, wrong keys |
+| `results/` | Generated tables: block metrics, SAT-attack grid, scaling study, area, wrong keys; slide figures `scaling.png`, `area.png` |
 | `env.sh` | Interactive shell setup (tools + venv on PATH) |
 
 ## Notes

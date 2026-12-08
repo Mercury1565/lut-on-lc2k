@@ -215,8 +215,18 @@ SCALING_NETLISTS = $(BLOCKS:%=synth/%.vg) synth/stage_com.vg synth/cpu_scan.vg \
                    $(foreach w,8 16 32,synth/alu$(w).vg) $(foreach w,4 8 12 16,synth/mult$(w).vg)
 scaling: $(SCALING_NETLISTS) $(TRACES) | results
 	$(RUN) -m lutlock.attack.scaling
+scaling-plot:
+	$(RUN) -m lutlock.attack.plot_scaling
 scaling-summary:
 	$(RUN) -c 'from lutlock.attack.scaling import print_summary; print_summary()'
+
+# Area and depth of every lock in attack.csv and scaling.csv, measured by Yosys (~minutes; JOBS in area.py).
+area: | results
+	$(RUN) -m lutlock.attack.area
+area-summary:
+	$(RUN) -c 'from lutlock.attack.area import print_summary; print_summary()'
+area-plot:
+	$(RUN) -m lutlock.attack.plot_area
 
 wrongkey: build/locked.simv assemble_all $(LOCK_DIR)/key.hex | results
 	$(RUN) -m lutlock.studies.wrong_keys
@@ -245,4 +255,4 @@ tools:
 FORCE:
 .PHONY: assemble_all simulate_all simulate_all.hsyn simulate_all.syn simulate_all.gate simulate_all.locked traces \
         regress regress.hsyn regress.syn regress.gate regress.locked lint check-ctrl test-decoder test-key-store equiv-gate \
-        equiv-locked lock block-metrics pytest attack attack-summary scaling scaling-summary wrongkey trojan clean burn nuke tools FORCE
+        equiv-locked lock block-metrics pytest attack attack-summary scaling scaling-summary scaling-plot area area-summary area-plot wrongkey trojan clean burn nuke tools FORCE

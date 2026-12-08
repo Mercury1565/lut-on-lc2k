@@ -92,7 +92,7 @@ The key bit order `cfg[{c,b,a}]` is identical in the Verilog, the Python simulat
 
 The netlist the foundry receives contains LUTs named `lut_0`, `lut_1`, … with no comments and no original cell names.
 
-**Deployed lock:** `ctrl_id` gets 8 LUT2s and `ctrl_com` gets 4 LUT2s, for **48 key bits**. Logic depth is unchanged (14 → 14, 10 → 10), there are 0 adjacent LUT pairs, and the area cost is +15 % / +20 % of these blocks. The rules would allow up to about 31 and 13 LUTs.
+**Deployed lock:** `ctrl_id` gets 8 LUT2s and `ctrl_com` gets 4 LUT2s, for **48 key bits**. Logic depth is unchanged (14 → 14, 10 → 10), there are 0 adjacent LUT pairs, and the area cost is +15 % / +20 % of these blocks counting LUT cells only (+31 % / +21 % after synthesis, +0.5 % of the CPU; §5.6). The rules would allow up to about 31 and 13 LUTs.
 
 ### 2.4 Key storage
 
@@ -353,6 +353,33 @@ Findings:
 4. **Width alone does not create hardness.** The ALU stays under 0.4 s at every width and share, because adders and bitwise logic are easy for SAT. The multiplier advantage appears only at 16×16 (33× at 3 %, more than 172× at 5 %); at 8×8 and 12×12, placement is *faster* than random.
 5. **Only `lutlock_wide` scales.** `lutlock` and `lutlock_fill` follow the same four rules and are faster to break than random on every processor circuit. That is the same lesson as §5.2: the rules decide which gates are allowed, and concentration decides the strength.
 
+### 5.6 Area and logic depth of each placement
+
+Every lock attacked in §5.2 and §5.5 (464 locks) was rebuilt exactly as the attack built it and synthesized with the `yosys/synth.sh` flow and gate set. The unlocked circuit went through the same flow. *Area* = extra cells after synthesis, as % of the unlocked cells; random = median of 5 seeds. A LUT2 synthesizes to 3 MUX cells and a LUT3 (replacing a MUX) to 7. On top of that, synthesis cannot simplify logic across a LUT. Key storage (about 4 cells per key bit, §2.4) is not included.
+
+Extra area with up to 5 % of the gates as LUTs (figure: `results/area.png`):
+
+| Circuit (unlocked cells) | LUTs | random (seed range) | lutlock | lutlock_fill | **lutlock_wide** |
+|---|---|---|---|---|---|
+| `cpu_scan` (10,096) | 491 | +21.8 % (18.9–23.7) | +10.8 % | +18.8 % | **+8.4 %** |
+| `stage_com` (2,132) | 106 | +13.8 % | +14.7 % | +13.4 % | **+8.7 %** |
+| c6288 (1,407) | 120 | +35.2 % | +26.4 % | +26.2 % | **+16.6 %** |
+| c7552 (859) | 175 | +119.4 % | +106.4 % | +94.9 % | **+91.3 %** |
+| `mult16` (1,510) | 75 | +11.1 % | +11.5 % | +10.4 % | +11.4 % |
+| `alu32` (535) | 26 | +9.2 % | +4.7 % | +12.2 % | +8.4 % |
+| deployed lock: `ctrl_id` (100) / `ctrl_com` (39) | 8 / 4 | +33.0 % / +25.6 % | +21.0 % / +23.1 % | +21.0 % / +23.1 % | +31.0 % / +20.5 % |
+
+Every row, LUT count and the depth columns are printed by `make area-summary`.
+
+Findings:
+1. **Concentrated placement is also the cheapest on large circuits.** On the whole CPU, `lutlock_wide` costs +8.4 % against +21.8 % for random with the same 491 LUTs; it is the cheapest strategy on `cpu_scan`, `stage_com`, c6288 and c7552. Two reasons: random picks many multiplexers, which become LUT3s (162 of 491 on `cpu_scan` seed 1, against 0 for `lutlock_wide`), and LUTs scattered across the design block more of the synthesizer's optimizations. Over all 464 locks, the median cost per LUT is 2.1 extra cells for `lutlock_wide` and 2.5 for random (the LUT2 alone is 2).
+2. **On the ALU and the multipliers, the strategies cost about the same** (within a few points, no consistent order).
+3. **The deployed lock costs +39 cells, +0.5 % of the CPU (7,753 cells).** That is +31 % of `ctrl_id` and +21 % of `ctrl_com`, more than the +15 % / +20 % LUT-cell estimate of §2.3, because synthesis can no longer merge logic around the LUTs. The 194-cell key store (+2.5 %) costs more than the LUTs.
+4. **Large-scale locking costs real area.** The 491-LUT lock that holds the whole CPU for an hour (§5.5) adds about 840 cells (+8.4 %), plus a key store for 1,964 key bits.
+5. **Logic depth after synthesis.** On the circuits built by the project's Yosys flow (LC2K, ALU, multipliers), `lutlock_wide` never made the critical path longer (0 of 50 locks), `lutlock` once (+1), `lutlock_fill` 6 times (at most +2) and random 97 of 250 times (up to +9). On the ISCAS circuits, rule 4 is checked on the original `.bench` netlist, which synthesis restructures heavily (c6288: 2,416 gates and depth 124 become 1,407 cells and depth 73). There, locks deepen the synthesized circuit by up to +7 (`lutlock_wide`), +24 (`lutlock_fill`) and +25 (random). Rule 4 only holds if it is checked on the netlist that is actually built.
+
+Caveats: cells are counts of simple gates, not µm², and depth is in gates, not ns. Re-synthesis adds a little noise (a few cells either way, sometimes a lower count with more LUTs), so differences of 1–2 points are not meaningful.
+
 ---
 
 ## 6. Implications
@@ -389,7 +416,10 @@ make equiv-gate equiv-locked pytest                      # formal proofs and mod
 make attack-summary                                      # SAT-attack table from results/attack.csv
 make attack                                              # re-run the grid (hours; JOBS in attack_grid.py)
 make scaling-summary                                     # scaling-study table from results/scaling.csv
+make scaling-plot                                        # slide figure from results/scaling.csv -> results/scaling.png
 make scaling                                             # re-run the scaling study (hours; JOBS in scaling.py)
+make area-summary area-plot                              # area/depth table and figure from results/area.csv
+make area                                                # re-measure area of every attacked lock (~10 min; JOBS in area.py)
 make wrongkey                                            # wrong-key study (~10 min at 8 jobs)
 make trojan                                              # Trojan simulation + netlist probe (~2 min)
 ```
@@ -397,7 +427,8 @@ make trojan                                              # Trojan simulation + n
 | Data | File |
 |---|---|
 | SAT-attack grid | `results/attack.csv` |
-| Scaling study | `results/scaling.csv` |
+| Scaling study | `results/scaling.csv`, figure `results/scaling.png` |
+| Area and depth | `results/area.csv`, figure `results/area.png` |
 | Wrong-key study | `results/wrongkey.csv` |
 | Block metrics | `results/block_metrics.csv` |
 | Deployed lock (contains the key and the simulated chip's shares) | `build/lock/` |
